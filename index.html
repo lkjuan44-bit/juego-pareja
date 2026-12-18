@@ -26,6 +26,7 @@
         <option value="match">Match de Planes (15 ideas)</option>
         <option value="trivia">Trivia de Pareja (12 preguntas)</option>
         <option value="quien">¿Quién es más probable que...? (12 preguntas)</option>
+        <option value="triki">Triki (Tres en raya)</option>
       </select>
 
       <div class="btn-group">
@@ -66,6 +67,16 @@
         </div>
       </div>
 
+      <!-- TABLERO TRIKI -->
+      <div id="triki-area" class="hidden">
+        <p id="triki-status" class="triki-status">Esperando al otro jugador...</p>
+        <div id="triki-board" class="triki-board"></div>
+        <div class="btn-group">
+          <button id="btn-triki-reset" class="btn primary hidden">Revancha</button>
+          <button id="btn-triki-lobby" class="btn secondary">Cambiar juego</button>
+        </div>
+      </div>
+
       <div id="waiting-area" class="hidden">
         <p>¡Listo! Esperando a que tu pareja termine...</p>
       </div>
@@ -83,6 +94,7 @@
           <option value="match">Match de Planes</option>
           <option value="trivia">Trivia de Pareja</option>
           <option value="quien">¿Quién es más probable que...?</option>
+          <option value="triki">Triki (Tres en raya)</option>
         </select>
         <div class="btn-group">
           <button id="btn-next-round" class="btn primary">Nueva ronda aquí</button>

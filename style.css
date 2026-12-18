@@ -192,3 +192,55 @@ input:focus, select:focus {
   padding: 24px 0;
   color: #d9c9f0;
 }
+
+/* Estilos para Triki (Tres en raya) */
+.triki-status {
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #ff9ebc;
+  margin-bottom: 14px;
+}
+
+.triki-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-width: 280px;
+  margin: 0 auto 16px;
+}
+
+.triki-cell {
+  aspect-ratio: 1 / 1;
+  background: rgba(0, 0, 0, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  font-size: 2.3rem;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.triki-cell:hover:not(:disabled) {
+  background: rgba(255, 92, 138, 0.22);
+}
+
+.triki-cell:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.triki-cell.x {
+  color: #ff6b9d;
+}
+
+.triki-cell.o {
+  color: #5eead4;
+}
+
+.triki-cell:disabled {
+  cursor: default;
+}

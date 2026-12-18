@@ -8,7 +8,7 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-
+// PEGA AQUÍ TU CONFIGURACIÓN REAL DE FIREBASE
 const firebaseConfig = {
   apiKey: "AIzaSyAU8Ic9gpVftlYew4QlXMU9abQ9xWX9ktU",
   authDomain: "juego-pareja-fa493.firebaseapp.com",
@@ -18,6 +18,7 @@ const firebaseConfig = {
   appId: "1:132246592643:web:4f6ab1519eaa9a2dde0fb6",
   measurementId: "G-158GQZNQKP"
 };
+
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -43,8 +44,33 @@ await loadQuestions();
 const MODE_LABELS = {
   match: "Match de Planes",
   trivia: "Trivia",
-  quien: "¿Quién es más probable?"
+  quien: "¿Quién es más probable?",
+  triki: "Triki"
 };
+
+const WIN_COMBOS = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6]
+];
+
+function createInitialTriki() {
+  return {
+    board: ["", "", "", "", "", "", "", "", ""],
+    turn: "X",
+    winner: ""
+  };
+}
+
+function checkTrikiWinner(board) {
+  for (const [a, b, c] of WIN_COMBOS) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+      return board[a];
+    }
+  }
+  if (board.every((cell) => cell !== "")) return "EMPATE";
+  return "";
+}
 
 // Estado local
 let currentRoom = "";
@@ -77,6 +103,12 @@ const controlsTrivia = document.getElementById("controls-trivia");
 const controlsQuien = document.getElementById("controls-quien");
 const quienButtons = document.getElementById("quien-buttons");
 const quienWaitingNote = document.getElementById("quien-waiting-note");
+
+const trikiArea = document.getElementById("triki-area");
+const trikiStatus = document.getElementById("triki-status");
+const trikiBoardEl = document.getElementById("triki-board");
+const btnTrikiReset = document.getElementById("btn-triki-reset");
+const btnTrikiLobby = document.getElementById("btn-triki-lobby");
 
 const triviaAnswerInput = document.getElementById("trivia-answer");
 const questionArea = document.getElementById("question-area");
@@ -117,7 +149,8 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     createdAt: Date.now(),
     players: {
       [name]: { finished: false, answers: [] }
-    }
+    },
+    triki: createInitialTriki()
   });
 
   startSession(code, name, mode, 1);
@@ -160,13 +193,15 @@ function startSession(code, name, mode, round) {
     const playersObj = data.players || {};
     playerNames = Object.keys(playersObj);
 
-    // Si el otro jugador inició una nueva ronda, sincronizar automáticamente
     if ((data.round || 1) > currentRound) {
       resetLocalRound(data.mode, data.round);
+    }
+
+    if (currentMode === "triki") {
+      renderTriki(data);
       return;
     }
 
-    // Actualizar botones de "¿Quién es más probable?" cuando se une el segundo jugador
     if (currentMode === "quien") {
       renderQuienButtons();
     }
@@ -189,9 +224,18 @@ function resetLocalRound(mode, round) {
 
   displayRoom.textContent = currentRoom;
   displayModeBadge.textContent = MODE_LABELS[mode] || mode;
-  questionArea.classList.remove("hidden");
   waitingArea.classList.add("hidden");
 
+  if (mode === "triki") {
+    questionArea.classList.add("hidden");
+    trikiArea.classList.remove("hidden");
+    displayProgress.textContent = "X vs O";
+    showView(viewGame);
+    return;
+  }
+
+  trikiArea.classList.add("hidden");
+  questionArea.classList.remove("hidden");
   controlsMatch.classList.toggle("hidden", mode !== "match");
   controlsTrivia.classList.toggle("hidden", mode !== "trivia");
   controlsQuien.classList.toggle("hidden", mode !== "quien");
@@ -200,6 +244,81 @@ function resetLocalRound(mode, round) {
   renderCurrentPrompt();
 }
 
+// RENDER DE TRIKI EN TIEMPO REAL
+function renderTriki(data) {
+  const triki = data.triki || createInitialTriki();
+  const board = triki.board || ["", "", "", "", "", "", "", "", ""];
+  const players = Object.keys(data.players || {});
+
+  const myIndex = players.indexOf(currentPlayer);
+  const mySymbol = myIndex === 0 ? "X" : "O";
+  const xName = players[0] || "Jugador 1";
+  const oName = players[1] || "Esperando...";
+
+  if (players.length < 2) {
+    trikiStatus.textContent = `Eres ${mySymbol}. Esperando a que tu pareja se una...`;
+  } else if (triki.winner === "EMPATE") {
+    trikiStatus.textContent = "¡Empate! Nadie ganó esta ronda.";
+  } else if (triki.winner) {
+    const winName = triki.winner === "X" ? xName : oName;
+    trikiStatus.textContent = `¡Ganó ${winName} (${triki.winner})!`;
+  } else {
+    const turnName = triki.turn === "X" ? xName : oName;
+    const isMyTurn = triki.turn === mySymbol;
+    trikiStatus.textContent = isMyTurn
+      ? `Tu turno (${mySymbol})`
+      : `Turno de ${turnName} (${triki.turn})`;
+  }
+
+  btnTrikiReset.classList.toggle("hidden", !triki.winner);
+  trikiBoardEl.innerHTML = "";
+
+  board.forEach((cell, idx) => {
+    const btn = document.createElement("button");
+    btn.className = `triki-cell ${cell ? cell.toLowerCase() : ""}`;
+    btn.textContent = cell;
+
+    const canPlay =
+      players.length >= 2 &&
+      !triki.winner &&
+      cell === "" &&
+      triki.turn === mySymbol;
+
+    btn.disabled = !canPlay;
+    btn.addEventListener("click", () => handleTrikiMove(idx, board, mySymbol));
+    trikiBoardEl.appendChild(btn);
+  });
+}
+
+async function handleTrikiMove(idx, board, symbol) {
+  const newBoard = [...board];
+  newBoard[idx] = symbol;
+  const winner = checkTrikiWinner(newBoard);
+  const nextTurn = symbol === "X" ? "O" : "X";
+
+  const roomRef = doc(db, "salas", currentRoom);
+  await updateDoc(roomRef, {
+    triki: {
+      board: newBoard,
+      turn: nextTurn,
+      winner
+    }
+  });
+}
+
+btnTrikiReset.addEventListener("click", async () => {
+  const roomRef = doc(db, "salas", currentRoom);
+  await updateDoc(roomRef, {
+    triki: createInitialTriki()
+  });
+});
+
+btnTrikiLobby.addEventListener("click", () => {
+  if (unsubscribe) unsubscribe();
+  showView(viewLobby);
+});
+
+// RESTO DE MODOS
 function renderQuienButtons() {
   quienButtons.innerHTML = "";
   if (playerNames.length < 2) {
@@ -312,11 +431,16 @@ document.getElementById("btn-next-round").addEventListener("click", async () => 
     resetPlayers[pName] = { finished: false, answers: [] };
   });
 
-  await updateDoc(roomRef, {
+  const payload = {
     mode: newMode,
     round: newRound,
     players: resetPlayers
-  });
+  };
+  if (newMode === "triki") {
+    payload.triki = createInitialTriki();
+  }
+
+  await updateDoc(roomRef, payload);
 });
 
 document.getElementById("btn-restart").addEventListener("click", () => {
