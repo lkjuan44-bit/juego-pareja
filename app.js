@@ -381,7 +381,7 @@ function resetLocalRound(mode, round) {
   renderCurrentPrompt();
 }
 
-// RENDER DE EL MUÑECO QUEMADO (AHORCADO) CORREGIDO
+// RENDER DE EL MUÑECO QUEMADO (AHORCADO) — Sin revelar la palabra nunca
 function renderAhorcado(data) {
   const players = Object.keys(data.players || {});
   const hm = data.ahorcado || createInitialAhorcado(players[0] || "");
@@ -413,37 +413,33 @@ function renderAhorcado(data) {
   displayProgress.textContent = `${hm.wrong} / ${MAX_WRONG} errores`;
   ahorcadoHint.textContent = hm.hint ? `Pista: ${hm.hint}` : "";
 
-  // El que adivina solo ve letras adivinadas o guiones bajos
+  // NUNCA se revela la palabra completa; solo se muestran las letras adivinadas
   const displayWord = hm.word
     .split("")
     .map((ch) => {
       if (ch === " ") return "  ";
-      if (hm.guessed.includes(ch) || hm.status === "lost") return ch;
-      if (isSetter) return ch;
+      if (hm.guessed.includes(ch)) return ch;
       return "_";
     })
     .join(" ");
 
-  // Ajuste de tamaño para palabras largas como MICORAZONCITO
   ahorcadoWordEl.style.fontSize = hm.word.length > 10 ? "1.15rem" : "1.6rem";
   ahorcadoWordEl.style.letterSpacing = hm.word.length > 10 ? "0.18rem" : "0.3rem";
-  ahorcadoWordEl.textContent = isSetter
-    ? `Tu palabra: ${hm.word}`
-    : displayWord;
+  ahorcadoWordEl.textContent = displayWord;
 
   if (hm.status === "won") {
     ahorcadoStatus.textContent = `¡${guesserName} adivinó la palabra! 🎉`;
   } else if (hm.status === "lost") {
-    ahorcadoStatus.textContent = `¡Se quemó el muñeco! La palabra era ${hm.word}`;
+    ahorcadoStatus.textContent = `¡Se quemó el muñeco! No lograron adivinarla.`;
   } else if (isSetter) {
-    ahorcadoStatus.textContent = `${guesserName} está intentando adivinar tu palabra...`;
+    ahorcadoStatus.textContent = `${guesserName} está intentando adivinar...`;
   } else {
     ahorcadoStatus.textContent = "Adivina la palabra letra por letra:";
   }
 
-  // Ocultar el teclado para quien puso la palabra; solo lo ve quien adivina
+  // Solo quien adivina (!isSetter) ve y puede usar el teclado
   ahorcadoKeyboard.innerHTML = "";
-  if (isSetter) {
+  if (isSetter || hm.status !== "playing") {
     ahorcadoKeyboard.classList.add("hidden");
     return;
   }
@@ -458,7 +454,7 @@ function renderAhorcado(data) {
     if (already) {
       btn.classList.add(hm.word.includes(letter) ? "correct" : "wrong");
     }
-    btn.disabled = already || hm.status !== "playing";
+    btn.disabled = already;
 
     btn.addEventListener("click", () => handleGuessLetter(letter, hm));
     ahorcadoKeyboard.appendChild(btn);
