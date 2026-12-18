@@ -1,0 +1,47 @@
+{
+  "match": [
+    "Ver una película en casa con pizza y manta",
+    "Salir a comer helado y caminar sin rumbo",
+    "Hacer una noche de juegos de mesa",
+    "Cocinar juntos una receta nueva",
+    "Ir a ver el atardecer en un mirador",
+    "Maratón de nuestra serie favorita",
+    "Ir a cine y luego debatir el final",
+    "Hacer un picnic en un parque",
+    "Salir a tomar café o chocolate caliente",
+    "Noche de karaoke o música a todo volumen",
+    "Escribir juntos una lista de metas del año",
+    "Probar un restaurante o comida que nunca hayamos comido",
+    "Ir a jugar bolos, billar o maquinitas",
+    "Tomarnos fotos divertidas o hacer una sesión casera",
+    "Planear una escapada de fin de semana"
+  ],
+  "trivia": [
+    "¿Qué es lo que más te gusta hacer conmigo?",
+    "¿Cuál fue tu comida favorita que hemos compartido?",
+    "¿Qué lugar sueñas que visitemos juntos?",
+    "¿Cuál es la canción que te recuerda a nosotros?",
+    "¿Qué detalle pequeño mío te alegra el día?",
+    "¿Cuál ha sido tu recuerdo más gracioso juntos?",
+    "¿Qué fue lo primero que pensaste de mí?",
+    "¿Qué película o serie crees que deberíamos ver ya?",
+    "¿Cuál es mi comida o bebida favorita?",
+    "¿Qué hábito mío te parece curioso o tierno?",
+    "¿Qué es algo nuevo que te gustaría que aprendamos juntos?",
+    "¿Si tuviéramos un día libre sin límites, qué haríamos?"
+  ],
+  "quien": [
+    "¿Quién tarda más en arreglarse para salir?",
+    "¿Quién se queda dormido primero viendo una película?",
+    "¿Quién es más probable que olvide dónde dejó las llaves?",
+    "¿Quién manda el primer mensaje en la mañana?",
+    "¿Quién tiene mejor gusto musical?",
+    "¿Quién es más celoso o sobreprotector?",
+    "¿Quién se ríe en el momento más inapropiado?",
+    "¿Quién gasta más rápido el dinero en antojos?",
+    "¿Quién pide perdón primero después de una bobada?",
+    "¿Quién es mejor cocinando?",
+    "¿Quién se emociona más con las sorpresas?",
+    "¿Quién gana más seguido en juegos?"
+  ]
+}
