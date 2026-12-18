@@ -57,9 +57,11 @@ const WIN_COMBOS = [
 const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
 const MAX_WRONG = 6;
 
-function createInitialTriki() {
+function createInitialTriki(playerX = "", playerO = "") {
   return {
     board: ["", "", "", "", "", "", "", "", ""],
+    playerX,
+    playerO,
     turn: "X",
     winner: ""
   };
@@ -221,10 +223,17 @@ async function joinRoomByCode(code) {
   }
 
   const data = snap.data();
-  await updateDoc(roomRef, {
+  const existingTriki = data.triki || createInitialTriki();
+  const updatePayload = {
     [`players.${name}`]: { finished: false, answers: [] }
-  });
+  };
 
+  // Asignar explícitamente al segundo jugador como O en Triki si no está asignado
+  if (!existingTriki.playerO && existingTriki.playerX !== name) {
+    updatePayload["triki.playerO"] = name;
+  }
+
+  await updateDoc(roomRef, updatePayload);
   startSession(cleanCode, name, data.mode, data.round || 1);
 }
 
@@ -291,7 +300,7 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     players: {
       [name]: { finished: false, answers: [] }
     },
-    triki: createInitialTriki(),
+    triki: createInitialTriki(name, ""),
     ahorcado: createInitialAhorcado(name)
   });
 
@@ -413,7 +422,6 @@ function renderAhorcado(data) {
   displayProgress.textContent = `${hm.wrong} / ${MAX_WRONG} errores`;
   ahorcadoHint.textContent = hm.hint ? `Pista: ${hm.hint}` : "";
 
-  // NUNCA se revela la palabra completa; solo se muestran las letras adivinadas
   const displayWord = hm.word
     .split("")
     .map((ch) => {
@@ -437,7 +445,6 @@ function renderAhorcado(data) {
     ahorcadoStatus.textContent = "Adivina la palabra letra por letra:";
   }
 
-  // Solo quien adivina (!isSetter) ve y puede usar el teclado
   ahorcadoKeyboard.innerHTML = "";
   if (isSetter || hm.status !== "playing") {
     ahorcadoKeyboard.classList.add("hidden");
@@ -531,18 +538,17 @@ btnAhorcadoLobby.addEventListener("click", () => {
   showView(viewLobby);
 });
 
-// RENDER DE TRIKI EN TIEMPO REAL
+// RENDER DE TRIKI EN TIEMPO REAL — Por nombre explícito (sin depender del orden de Firestore)
 function renderTriki(data) {
-  const triki = data.triki || createInitialTriki();
-  const board = triki.board || ["", "", "", "", "", "", "", "", ""];
   const players = Object.keys(data.players || {});
+  const triki = data.triki || createInitialTriki(players[0] || "", players[1] || "");
+  const board = triki.board || ["", "", "", "", "", "", "", "", ""];
 
-  const myIndex = players.indexOf(currentPlayer);
-  const mySymbol = myIndex === 0 ? "X" : "O";
-  const xName = players[0] || "Jugador 1";
-  const oName = players[1] || "Esperando...";
+  const xName = triki.playerX || players[0] || "Jugador 1";
+  const oName = triki.playerO || players.find((p) => p !== xName) || "";
+  const mySymbol = currentPlayer === xName ? "X" : "O";
 
-  if (players.length < 2) {
+  if (players.length < 2 || !oName) {
     trikiStatus.textContent = `Eres ${mySymbol}. Esperando a que tu pareja se una...`;
   } else if (triki.winner === "EMPATE") {
     trikiStatus.textContent = "¡Empate! Nadie ganó esta ronda.";
@@ -567,17 +573,18 @@ function renderTriki(data) {
 
     const canPlay =
       players.length >= 2 &&
+      Boolean(oName) &&
       !triki.winner &&
       cell === "" &&
       triki.turn === mySymbol;
 
     btn.disabled = !canPlay;
-    btn.addEventListener("click", () => handleTrikiMove(idx, board, mySymbol));
+    btn.addEventListener("click", () => handleTrikiMove(idx, board, mySymbol, xName, oName));
     trikiBoardEl.appendChild(btn);
   });
 }
 
-async function handleTrikiMove(idx, board, symbol) {
+async function handleTrikiMove(idx, board, symbol, xName, oName) {
   const newBoard = [...board];
   newBoard[idx] = symbol;
   const winner = checkTrikiWinner(newBoard);
@@ -587,6 +594,8 @@ async function handleTrikiMove(idx, board, symbol) {
   await updateDoc(roomRef, {
     triki: {
       board: newBoard,
+      playerX: xName,
+      playerO: oName,
       turn: nextTurn,
       winner
     }
@@ -595,8 +604,16 @@ async function handleTrikiMove(idx, board, symbol) {
 
 btnTrikiReset.addEventListener("click", async () => {
   const roomRef = doc(db, "salas", currentRoom);
+  const snap = await getDoc(roomRef);
+  const data = snap.data();
+  const players = Object.keys(data.players || {});
+  const oldTriki = data.triki || {};
+  const oldX = oldTriki.playerX || players[0] || "";
+  const oldO = oldTriki.playerO || players.find((p) => p !== oldX) || "";
+
+  // En la revancha se invierten X y O para que empiece el otro
   await updateDoc(roomRef, {
-    triki: createInitialTriki()
+    triki: createInitialTriki(oldO || oldX, oldX)
   });
 });
 
@@ -723,8 +740,13 @@ document.getElementById("btn-next-round").addEventListener("click", async () => 
     round: newRound,
     players: resetPlayers
   };
-  if (newMode === "triki") payload.triki = createInitialTriki();
-  if (newMode === "ahorcado") payload.ahorcado = createInitialAhorcado(currentPlayer);
+  if (newMode === "triki") {
+    const otherPlayer = playerNames.find((p) => p !== currentPlayer) || "";
+    payload.triki = createInitialTriki(currentPlayer, otherPlayer);
+  }
+  if (newMode === "ahorcado") {
+    payload.ahorcado = createInitialAhorcado(currentPlayer);
+  }
 
   await updateDoc(roomRef, payload);
 });
