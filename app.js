@@ -8,46 +8,55 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE
+
 const firebaseConfig = {
   apiKey: "AIzaSyAU8Ic9gpVftlYew4QlXMU9abQ9xWX9ktU",
   authDomain: "juego-pareja-fa493.firebaseapp.com",
   projectId: "juego-pareja-fa493",
   storageBucket: "juego-pareja-fa493.firebasestorage.app",
   messagingSenderId: "132246592643",
-  appId: "1:132246592643:web:4f6ab1519eaa9a2dde0fb6"
+  appId: "1:132246592643:web:4f6ab1519eaa9a2dde0fb6",
+  measurementId: "G-158GQZNQKP"
 };
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// Bancos de preguntas/planes (fácil de editar)
-const CONTENT = {
-  match: [
-    "Ver una película en casa con pizza y manta",
-    "Salir a comer helado y caminar sin rumbo",
-    "Hacer una noche de juegos de mesa",
-    "Cocinar juntos una receta nueva",
-    "Ir a ver el atardecer en un mirador",
-    "Maratón de nuestra serie favorita"
-  ],
-  trivia: [
-    "¿Qué es lo que más te gusta hacer conmigo?",
-    "¿Cuál fue tu comida favorita que hemos compartido?",
-    "¿Qué lugar sueñas que visitemos juntos?",
-    "¿Cuál es la canción que te recuerda a nosotros?"
-  ]
+// Carga dinámica desde preguntas.json
+let CONTENT = { match: [], trivia: [], quien: [] };
+async function loadQuestions() {
+  try {
+    const res = await fetch("preguntas.json");
+    if (!res.ok) throw new Error("No se pudo cargar preguntas.json");
+    CONTENT = await res.json();
+  } catch (err) {
+    console.error("Error cargando preguntas.json:", err);
+    CONTENT = {
+      match: ["Ver una película en casa con pizza y manta"],
+      trivia: ["¿Qué es lo que más te gusta hacer conmigo?"],
+      quien: ["¿Quién tarda más en arreglarse para salir?"]
+    };
+  }
+}
+await loadQuestions();
+
+const MODE_LABELS = {
+  match: "Match de Planes",
+  trivia: "Trivia",
+  quien: "¿Quién es más probable?"
 };
 
-// Estado local de la sesión actual
+// Estado local
 let currentRoom = "";
 let currentPlayer = "";
 let currentMode = "match";
+let currentRound = 1;
 let currentIndex = 0;
 let myAnswers = [];
+let playerNames = [];
 let unsubscribe = null;
 
-// Referencias al DOM
+// Referencias DOM
 const viewLobby = document.getElementById("view-lobby");
 const viewGame = document.getElementById("view-game");
 const viewResults = document.getElementById("view-results");
@@ -55,17 +64,25 @@ const viewResults = document.getElementById("view-results");
 const playerNameInput = document.getElementById("player-name");
 const roomCodeInput = document.getElementById("room-code");
 const gameModeSelect = document.getElementById("game-mode");
+const nextGameModeSelect = document.getElementById("next-game-mode");
 const lobbyError = document.getElementById("lobby-error");
 
 const displayRoom = document.getElementById("display-room");
+const displayModeBadge = document.getElementById("display-mode-badge");
 const displayProgress = document.getElementById("display-progress");
 const promptText = document.getElementById("prompt-text");
+
 const controlsMatch = document.getElementById("controls-match");
 const controlsTrivia = document.getElementById("controls-trivia");
+const controlsQuien = document.getElementById("controls-quien");
+const quienButtons = document.getElementById("quien-buttons");
+const quienWaitingNote = document.getElementById("quien-waiting-note");
+
 const triviaAnswerInput = document.getElementById("trivia-answer");
 const questionArea = document.getElementById("question-area");
 const waitingArea = document.getElementById("waiting-area");
 const resultsRoom = document.getElementById("results-room");
+const resultsSummary = document.getElementById("results-summary");
 const resultsList = document.getElementById("results-list");
 
 function showError(msg) {
@@ -84,7 +101,7 @@ function normalizeRoom(code) {
   return code.trim().toUpperCase();
 }
 
-// Crear sala nueva
+// Crear sala
 document.getElementById("btn-create").addEventListener("click", async () => {
   const name = playerNameInput.value.trim();
   const code = normalizeRoom(roomCodeInput.value);
@@ -96,16 +113,17 @@ document.getElementById("btn-create").addEventListener("click", async () => {
   const roomRef = doc(db, "salas", code);
   await setDoc(roomRef, {
     mode,
+    round: 1,
     createdAt: Date.now(),
     players: {
       [name]: { finished: false, answers: [] }
     }
   });
 
-  startSession(code, name, mode);
+  startSession(code, name, mode, 1);
 });
 
-// Unirse a sala existente
+// Unirse a sala
 document.getElementById("btn-join").addEventListener("click", async () => {
   const name = playerNameInput.value.trim();
   const code = normalizeRoom(roomCodeInput.value);
@@ -125,34 +143,36 @@ document.getElementById("btn-join").addEventListener("click", async () => {
     [`players.${name}`]: { finished: false, answers: [] }
   });
 
-  startSession(code, name, data.mode);
+  startSession(code, name, data.mode, data.round || 1);
 });
 
-function startSession(code, name, mode) {
+function startSession(code, name, mode, round) {
   currentRoom = code;
   currentPlayer = name;
-  currentMode = mode;
-  currentIndex = 0;
-  myAnswers = [];
+  resetLocalRound(mode, round);
 
-  displayRoom.textContent = code;
-  questionArea.classList.remove("hidden");
-  waitingArea.classList.add("hidden");
-
-  controlsMatch.classList.toggle("hidden", mode !== "match");
-  controlsTrivia.classList.toggle("hidden", mode !== "trivia");
-
-  showView(viewGame);
-  renderCurrentPrompt();
-
-  // Escuchar cambios en tiempo real
   const roomRef = doc(db, "salas", code);
   if (unsubscribe) unsubscribe();
+
   unsubscribe = onSnapshot(roomRef, (docSnap) => {
     if (!docSnap.exists()) return;
     const data = docSnap.data();
-    const players = Object.entries(data.players || {});
-    const allFinished = players.length >= 2 && players.every(([, p]) => p.finished);
+    const playersObj = data.players || {};
+    playerNames = Object.keys(playersObj);
+
+    // Si el otro jugador inició una nueva ronda, sincronizar automáticamente
+    if ((data.round || 1) > currentRound) {
+      resetLocalRound(data.mode, data.round);
+      return;
+    }
+
+    // Actualizar botones de "¿Quién es más probable?" cuando se une el segundo jugador
+    if (currentMode === "quien") {
+      renderQuienButtons();
+    }
+
+    const playersEntries = Object.entries(playersObj);
+    const allFinished = playersEntries.length >= 2 && playersEntries.every(([, p]) => p.finished);
 
     if (allFinished) {
       renderResults(data);
@@ -161,8 +181,44 @@ function startSession(code, name, mode) {
   });
 }
 
+function resetLocalRound(mode, round) {
+  currentMode = mode;
+  currentRound = round;
+  currentIndex = 0;
+  myAnswers = [];
+
+  displayRoom.textContent = currentRoom;
+  displayModeBadge.textContent = MODE_LABELS[mode] || mode;
+  questionArea.classList.remove("hidden");
+  waitingArea.classList.add("hidden");
+
+  controlsMatch.classList.toggle("hidden", mode !== "match");
+  controlsTrivia.classList.toggle("hidden", mode !== "trivia");
+  controlsQuien.classList.toggle("hidden", mode !== "quien");
+
+  showView(viewGame);
+  renderCurrentPrompt();
+}
+
+function renderQuienButtons() {
+  quienButtons.innerHTML = "";
+  if (playerNames.length < 2) {
+    quienWaitingNote.classList.remove("hidden");
+    return;
+  }
+  quienWaitingNote.classList.add("hidden");
+
+  playerNames.slice(0, 2).forEach((pName) => {
+    const btn = document.createElement("button");
+    btn.className = "btn choice";
+    btn.textContent = pName;
+    btn.addEventListener("click", () => submitAnswer(pName));
+    quienButtons.appendChild(btn);
+  });
+}
+
 function renderCurrentPrompt() {
-  const items = CONTENT[currentMode];
+  const items = CONTENT[currentMode] || [];
   if (currentIndex >= items.length) {
     finishPlayerTurn();
     return;
@@ -170,9 +226,10 @@ function renderCurrentPrompt() {
   displayProgress.textContent = `${currentIndex + 1} / ${items.length}`;
   promptText.textContent = items[currentIndex];
   triviaAnswerInput.value = "";
+  if (currentMode === "quien") renderQuienButtons();
 }
 
-async function submitAnswer(value) {
+function submitAnswer(value) {
   myAnswers.push(value);
   currentIndex++;
   renderCurrentPrompt();
@@ -202,8 +259,11 @@ document.getElementById("btn-send-trivia").addEventListener("click", () => {
 function renderResults(data) {
   resultsRoom.textContent = currentRoom;
   resultsList.innerHTML = "";
-  const items = CONTENT[data.mode];
-  const players = Object.entries(data.players);
+  resultsSummary.textContent = "";
+
+  const items = CONTENT[data.mode] || [];
+  const players = Object.entries(data.players || {});
+  let coincidences = 0;
 
   items.forEach((prompt, idx) => {
     const div = document.createElement("div");
@@ -211,9 +271,18 @@ function renderResults(data) {
 
     if (data.mode === "match") {
       const bothYes = players.every(([, p]) => p.answers[idx] === "SI");
+      if (bothYes) coincidences++;
       div.innerHTML = `
         <strong>${prompt} ${bothYes ? '<span class="match-badge">¡MATCH!</span>' : ""}</strong>
         <div>${players.map(([name, p]) => `${name}: ${p.answers[idx] === "SI" ? "Sí" : "Paso"}`).join(" • ")}</div>
+      `;
+    } else if (data.mode === "quien") {
+      const firstAns = players[0]?.[1]?.answers[idx];
+      const sameVote = players.every(([, p]) => p.answers[idx] === firstAns);
+      if (sameVote) coincidences++;
+      div.innerHTML = `
+        <strong>${prompt} ${sameVote ? '<span class="match-badge">¡COINCIDIERON!</span>' : ""}</strong>
+        <div>${players.map(([name, p]) => `${name} votó por: ${p.answers[idx]}`).join(" • ")}</div>
       `;
     } else {
       div.innerHTML = `
@@ -224,7 +293,31 @@ function renderResults(data) {
 
     resultsList.appendChild(div);
   });
+
+  if (data.mode === "match") {
+    resultsSummary.textContent = `Tuvieron ${coincidences} de ${items.length} matches.`;
+  } else if (data.mode === "quien") {
+    resultsSummary.textContent = `Coincidieron en ${coincidences} de ${items.length} preguntas.`;
+  }
 }
+
+// Nueva ronda en la misma sala
+document.getElementById("btn-next-round").addEventListener("click", async () => {
+  const newMode = nextGameModeSelect.value;
+  const newRound = currentRound + 1;
+  const roomRef = doc(db, "salas", currentRoom);
+
+  const resetPlayers = {};
+  playerNames.forEach((pName) => {
+    resetPlayers[pName] = { finished: false, answers: [] };
+  });
+
+  await updateDoc(roomRef, {
+    mode: newMode,
+    round: newRound,
+    players: resetPlayers
+  });
+});
 
 document.getElementById("btn-restart").addEventListener("click", () => {
   if (unsubscribe) unsubscribe();

@@ -19,12 +19,13 @@
       <input type="text" id="player-name" placeholder="Ej: Juan" maxlength="20" />
 
       <label for="room-code">Código de sala</label>
-      <input type="text" id="room-code" placeholder="Ej: LOVE24" maxlength="10" />
+      <input type="text" id="room-code" placeholder="Ej: JUANSOR" maxlength="10" />
 
       <label for="game-mode">Elige el modo de juego</label>
       <select id="game-mode">
-        <option value="match">Match de Planes</option>
-        <option value="trivia">Trivia de Pareja</option>
+        <option value="match">Match de Planes (15 ideas)</option>
+        <option value="trivia">Trivia de Pareja (12 preguntas)</option>
+        <option value="quien">¿Quién es más probable que...? (12 preguntas)</option>
       </select>
 
       <div class="btn-group">
@@ -38,6 +39,7 @@
     <section id="view-game" class="card hidden">
       <div class="room-bar">
         <span>Sala: <strong id="display-room"></strong></span>
+        <span id="display-mode-badge" class="mode-badge"></span>
         <span id="display-progress"></span>
       </div>
 
@@ -55,6 +57,13 @@
           <input type="text" id="trivia-answer" placeholder="Escribe tu respuesta..." />
           <button id="btn-send-trivia" class="btn primary">Enviar respuesta</button>
         </div>
+
+        <!-- Botones dinámicos para ¿Quién es más probable? -->
+        <div id="controls-quien" class="hidden">
+          <p class="helper-text">Elige a uno de los dos:</p>
+          <div id="quien-buttons" class="btn-group"></div>
+          <p id="quien-waiting-note" class="helper-text hidden">Esperando a que tu pareja entre a la sala para mostrar ambos nombres...</p>
+        </div>
       </div>
 
       <div id="waiting-area" class="hidden">
@@ -64,9 +73,22 @@
 
     <!-- PANTALLA 3: RESULTADOS -->
     <section id="view-results" class="card hidden">
-      <h2>Resultados de la sala <span id="results-room"></span></h2>
+      <h2>Resultados — Sala <span id="results-room"></span></h2>
+      <p id="results-summary" class="summary-text"></p>
       <div id="results-list"></div>
-      <button id="btn-restart" class="btn primary">Jugar otra vez</button>
+
+      <div class="next-round-box">
+        <label for="next-game-mode">Jugar otra ronda en esta misma sala:</label>
+        <select id="next-game-mode">
+          <option value="match">Match de Planes</option>
+          <option value="trivia">Trivia de Pareja</option>
+          <option value="quien">¿Quién es más probable que...?</option>
+        </select>
+        <div class="btn-group">
+          <button id="btn-next-round" class="btn primary">Nueva ronda aquí</button>
+          <button id="btn-restart" class="btn secondary">Salir al inicio</button>
+        </div>
+      </div>
     </section>
   </div>
 
