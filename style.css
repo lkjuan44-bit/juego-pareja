@@ -244,3 +244,72 @@ input:focus, select:focus {
 .triki-cell:disabled {
   cursor: default;
 }
+
+/* Botón de compartir sala */
+.share-btn {
+  width: 100%;
+  background: rgba(46, 204, 113, 0.2);
+  border: 1px solid rgba(46, 204, 113, 0.45);
+  color: #a8f5c6;
+  font-size: 0.85rem;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
+/* Estilos para El muñeco quemado (Ahorcado) */
+.hangman-svg-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.hangman-svg {
+  width: 130px;
+  height: 140px;
+}
+
+.ahorcado-word {
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0.3rem;
+  margin: 14px 0 18px;
+  word-break: break-word;
+}
+
+.ahorcado-keyboard {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.key-btn {
+  padding: 10px 0;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.key-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.key-btn.correct {
+  background: #2ecc71;
+  color: #0b2415;
+}
+
+.key-btn.wrong {
+  background: rgba(231, 76, 60, 0.45);
+  color: #ffd1d1;
+}
+
+.key-btn:disabled {
+  cursor: default;
+  opacity: 0.85;
+}

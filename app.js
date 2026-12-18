@@ -45,7 +45,8 @@ const MODE_LABELS = {
   match: "Match de Planes",
   trivia: "Trivia",
   quien: "¿Quién es más probable?",
-  triki: "Triki"
+  triki: "Triki",
+  ahorcado: "Muñeco quemado"
 };
 
 const WIN_COMBOS = [
@@ -54,11 +55,25 @@ const WIN_COMBOS = [
   [0, 4, 8], [2, 4, 6]
 ];
 
+const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+const MAX_WRONG = 6;
+
 function createInitialTriki() {
   return {
     board: ["", "", "", "", "", "", "", "", ""],
     turn: "X",
     winner: ""
+  };
+}
+
+function createInitialAhorcado(setterIndex = 0) {
+  return {
+    setterIndex,
+    word: "",
+    hint: "",
+    guessed: [],
+    wrong: 0,
+    status: "setup" // setup | playing | won | lost
   };
 }
 
@@ -70,6 +85,15 @@ function checkTrikiWinner(board) {
   }
   if (board.every((cell) => cell !== "")) return "EMPATE";
   return "";
+}
+
+function normalizeWord(str) {
+  return str
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-ZÑ ]/g, "")
+    .trim();
 }
 
 // Estado local
@@ -97,6 +121,7 @@ const displayRoom = document.getElementById("display-room");
 const displayModeBadge = document.getElementById("display-mode-badge");
 const displayProgress = document.getElementById("display-progress");
 const promptText = document.getElementById("prompt-text");
+const btnShareRoom = document.getElementById("btn-share-room");
 
 const controlsMatch = document.getElementById("controls-match");
 const controlsTrivia = document.getElementById("controls-trivia");
@@ -110,12 +135,45 @@ const trikiBoardEl = document.getElementById("triki-board");
 const btnTrikiReset = document.getElementById("btn-triki-reset");
 const btnTrikiLobby = document.getElementById("btn-triki-lobby");
 
+const ahorcadoArea = document.getElementById("ahorcado-area");
+const ahorcadoStatus = document.getElementById("ahorcado-status");
+const ahorcadoSetup = document.getElementById("ahorcado-setup");
+const secretWordInput = document.getElementById("secret-word");
+const secretHintInput = document.getElementById("secret-hint");
+const btnStartAhorcado = document.getElementById("btn-start-ahorcado");
+const ahorcadoPlay = document.getElementById("ahorcado-play");
+const ahorcadoHint = document.getElementById("ahorcado-hint");
+const ahorcadoWordEl = document.getElementById("ahorcado-word");
+const ahorcadoKeyboard = document.getElementById("ahorcado-keyboard");
+const btnAhorcadoReset = document.getElementById("btn-ahorcado-reset");
+const btnAhorcadoLobby = document.getElementById("btn-ahorcado-lobby");
+
 const triviaAnswerInput = document.getElementById("trivia-answer");
 const questionArea = document.getElementById("question-area");
 const waitingArea = document.getElementById("waiting-area");
 const resultsRoom = document.getElementById("results-room");
 const resultsSummary = document.getElementById("results-summary");
 const resultsList = document.getElementById("results-list");
+
+// Prellenar código de sala si viene en la URL (?sala=JUANSOR)
+const urlParams = new URLSearchParams(window.location.search);
+const prefillRoom = urlParams.get("sala");
+if (prefillRoom) {
+  roomCodeInput.value = prefillRoom.toUpperCase();
+}
+
+btnShareRoom.addEventListener("click", async () => {
+  const shareUrl = `${window.location.origin}${window.location.pathname}?sala=${currentRoom}`;
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    btnShareRoom.textContent = "✅ ¡Enlace copiado! Pégalo en WhatsApp";
+    setTimeout(() => {
+      btnShareRoom.textContent = "📲 Copiar enlace de sala para WhatsApp";
+    }, 2500);
+  } catch {
+    prompt("Copia este enlace para compartir:", shareUrl);
+  }
+});
 
 function showError(msg) {
   lobbyError.textContent = msg;
@@ -150,7 +208,8 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     players: {
       [name]: { finished: false, answers: [] }
     },
-    triki: createInitialTriki()
+    triki: createInitialTriki(),
+    ahorcado: createInitialAhorcado(0)
   });
 
   startSession(code, name, mode, 1);
@@ -202,6 +261,11 @@ function startSession(code, name, mode, round) {
       return;
     }
 
+    if (currentMode === "ahorcado") {
+      renderAhorcado(data);
+      return;
+    }
+
     if (currentMode === "quien") {
       renderQuienButtons();
     }
@@ -225,16 +289,24 @@ function resetLocalRound(mode, round) {
   displayRoom.textContent = currentRoom;
   displayModeBadge.textContent = MODE_LABELS[mode] || mode;
   waitingArea.classList.add("hidden");
+  questionArea.classList.add("hidden");
+  trikiArea.classList.add("hidden");
+  ahorcadoArea.classList.add("hidden");
 
   if (mode === "triki") {
-    questionArea.classList.add("hidden");
     trikiArea.classList.remove("hidden");
     displayProgress.textContent = "X vs O";
     showView(viewGame);
     return;
   }
 
-  trikiArea.classList.add("hidden");
+  if (mode === "ahorcado") {
+    ahorcadoArea.classList.remove("hidden");
+    displayProgress.textContent = "6 intentos";
+    showView(viewGame);
+    return;
+  }
+
   questionArea.classList.remove("hidden");
   controlsMatch.classList.toggle("hidden", mode !== "match");
   controlsTrivia.classList.toggle("hidden", mode !== "trivia");
@@ -243,6 +315,145 @@ function resetLocalRound(mode, round) {
   showView(viewGame);
   renderCurrentPrompt();
 }
+
+// RENDER DE EL MUÑECO QUEMADO (AHORCADO)
+function renderAhorcado(data) {
+  const hm = data.ahorcado || createInitialAhorcado(0);
+  const players = Object.keys(data.players || {});
+  const myIndex = players.indexOf(currentPlayer);
+  const isSetter = myIndex === hm.setterIndex;
+  const setterName = players[hm.setterIndex] || "Jugador 1";
+  const guesserName = players[hm.setterIndex === 0 ? 1 : 0] || "tu pareja";
+
+  btnAhorcadoReset.classList.toggle("hidden", hm.status !== "won" && hm.status !== "lost");
+
+  // Mostrar partes del muñeco según errores
+  for (let i = 1; i <= MAX_WRONG; i++) {
+    const part = document.getElementById(`hm-part-${i}`);
+    if (part) part.classList.toggle("hidden", i > hm.wrong);
+  }
+
+  if (hm.status === "setup") {
+    ahorcadoPlay.classList.add("hidden");
+    if (isSetter) {
+      ahorcadoStatus.textContent = "Te toca poner la palabra secreta";
+      ahorcadoSetup.classList.remove("hidden");
+    } else {
+      ahorcadoStatus.textContent = `Esperando a que ${setterName} escriba la palabra secreta...`;
+      ahorcadoSetup.classList.add("hidden");
+    }
+    return;
+  }
+
+  // Modo juego o finalizado
+  ahorcadoSetup.classList.add("hidden");
+  ahorcadoPlay.classList.remove("hidden");
+  displayProgress.textContent = `${hm.wrong} / ${MAX_WRONG} errores`;
+  ahorcadoHint.textContent = hm.hint ? `Pista: ${hm.hint}` : "";
+
+  const displayWord = hm.word
+    .split("")
+    .map((ch) => {
+      if (ch === " ") return " ";
+      if (hm.guessed.includes(ch) || hm.status === "lost" || isSetter) return ch;
+      return "_";
+    })
+    .join(" ");
+  ahorcadoWordEl.textContent = displayWord;
+
+  if (hm.status === "won") {
+    ahorcadoStatus.textContent = `¡${guesserName} adivinó la palabra! 🎉`;
+  } else if (hm.status === "lost") {
+    ahorcadoStatus.textContent = `¡Se quemó el muñeco! La palabra era ${hm.word}`;
+  } else if (isSetter) {
+    ahorcadoStatus.textContent = `${guesserName} está intentando adivinar tu palabra...`;
+  } else {
+    ahorcadoStatus.textContent = "Adivina la palabra letra por letra:";
+  }
+
+  ahorcadoKeyboard.innerHTML = "";
+  ALPHABET.forEach((letter) => {
+    const btn = document.createElement("button");
+    btn.className = "key-btn";
+    btn.textContent = letter;
+    const already = hm.guessed.includes(letter);
+
+    if (already) {
+      btn.classList.add(hm.word.includes(letter) ? "correct" : "wrong");
+    }
+    btn.disabled = already || isSetter || hm.status !== "playing";
+
+    btn.addEventListener("click", () => handleGuessLetter(letter, hm));
+    ahorcadoKeyboard.appendChild(btn);
+  });
+}
+
+btnStartAhorcado.addEventListener("click", async () => {
+  const cleanWord = normalizeWord(secretWordInput.value);
+  const hint = secretHintInput.value.trim();
+  if (!cleanWord || cleanWord.length < 2) {
+    ahorcadoStatus.textContent = "Escribe una palabra de al menos 2 letras.";
+    return;
+  }
+
+  const roomRef = doc(db, "salas", currentRoom);
+  const snap = await getDoc(roomRef);
+  const hm = snap.data().ahorcado || createInitialAhorcado(0);
+
+  secretWordInput.value = "";
+  secretHintInput.value = "";
+
+  await updateDoc(roomRef, {
+    ahorcado: {
+      ...hm,
+      word: cleanWord,
+      hint,
+      guessed: [],
+      wrong: 0,
+      status: "playing"
+    }
+  });
+});
+
+async function handleGuessLetter(letter, hm) {
+  const newGuessed = [...hm.guessed, letter];
+  const isWrong = !hm.word.includes(letter);
+  const newWrong = hm.wrong + (isWrong ? 1 : 0);
+
+  const uniqueLetters = [...new Set(hm.word.replace(/ /g, "").split(""))];
+  const won = uniqueLetters.every((ch) => newGuessed.includes(ch));
+  const lost = newWrong >= MAX_WRONG;
+
+  let status = "playing";
+  if (won) status = "won";
+  else if (lost) status = "lost";
+
+  const roomRef = doc(db, "salas", currentRoom);
+  await updateDoc(roomRef, {
+    ahorcado: {
+      ...hm,
+      guessed: newGuessed,
+      wrong: newWrong,
+      status
+    }
+  });
+}
+
+btnAhorcadoReset.addEventListener("click", async () => {
+  const roomRef = doc(db, "salas", currentRoom);
+  const snap = await getDoc(roomRef);
+  const hm = snap.data().ahorcado || createInitialAhorcado(0);
+  const nextSetter = hm.setterIndex === 0 ? 1 : 0;
+
+  await updateDoc(roomRef, {
+    ahorcado: createInitialAhorcado(nextSetter)
+  });
+});
+
+btnAhorcadoLobby.addEventListener("click", () => {
+  if (unsubscribe) unsubscribe();
+  showView(viewLobby);
+});
 
 // RENDER DE TRIKI EN TIEMPO REAL
 function renderTriki(data) {
@@ -436,9 +647,8 @@ document.getElementById("btn-next-round").addEventListener("click", async () => 
     round: newRound,
     players: resetPlayers
   };
-  if (newMode === "triki") {
-    payload.triki = createInitialTriki();
-  }
+  if (newMode === "triki") payload.triki = createInitialTriki();
+  if (newMode === "ahorcado") payload.ahorcado = createInitialAhorcado(0);
 
   await updateDoc(roomRef, payload);
 });

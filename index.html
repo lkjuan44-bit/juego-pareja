@@ -27,6 +27,7 @@
         <option value="trivia">Trivia de Pareja (12 preguntas)</option>
         <option value="quien">¿Quién es más probable que...? (12 preguntas)</option>
         <option value="triki">Triki (Tres en raya)</option>
+        <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
       </select>
 
       <div class="btn-group">
@@ -43,6 +44,8 @@
         <span id="display-mode-badge" class="mode-badge"></span>
         <span id="display-progress"></span>
       </div>
+
+      <button id="btn-share-room" class="btn share-btn">📲 Copiar enlace de sala para WhatsApp</button>
 
       <div id="question-area">
         <h2 id="prompt-text">Cargando...</h2>
@@ -77,6 +80,48 @@
         </div>
       </div>
 
+      <!-- EL MUÑECO QUEMADO (AHORCADO) -->
+      <div id="ahorcado-area" class="hidden">
+        <p id="ahorcado-status" class="triki-status">Preparando...</p>
+
+        <!-- Formulario para quien pone la palabra secreta -->
+        <div id="ahorcado-setup" class="hidden">
+          <label for="secret-word">Escribe la palabra secreta (solo letras):</label>
+          <input type="text" id="secret-word" placeholder="Ej: CHOCOLATE" maxlength="18" />
+          <label for="secret-hint">Pista opcional:</label>
+          <input type="text" id="secret-hint" placeholder="Ej: Algo dulce que nos gusta" maxlength="40" />
+          <button id="btn-start-ahorcado" class="btn primary" style="width:100%; margin-top:14px;">Enviar palabra</button>
+        </div>
+
+        <!-- Vista de juego activo -->
+        <div id="ahorcado-play" class="hidden">
+          <div class="hangman-svg-wrap">
+            <svg viewBox="0 0 140 150" class="hangman-svg">
+              <!-- Horca -->
+              <line x1="15" y1="140" x2="105" y2="140" stroke="#c9b6e4" stroke-width="4" />
+              <line x1="40" y1="140" x2="40" y2="15" stroke="#c9b6e4" stroke-width="4" />
+              <line x1="40" y1="15" x2="95" y2="15" stroke="#c9b6e4" stroke-width="4" />
+              <line x1="95" y1="15" x2="95" y2="32" stroke="#c9b6e4" stroke-width="3" />
+              <!-- Partes del muñeco -->
+              <circle id="hm-part-1" cx="95" cy="44" r="12" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
+              <line id="hm-part-2" x1="95" y1="56" x2="95" y2="96" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+              <line id="hm-part-3" x1="95" y1="68" x2="75" y2="84" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+              <line id="hm-part-4" x1="95" y1="68" x2="115" y2="84" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+              <line id="hm-part-5" x1="95" y1="96" x2="78" y2="122" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+              <line id="hm-part-6" x1="95" y1="96" x2="112" y2="122" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+            </svg>
+          </div>
+          <p id="ahorcado-hint" class="helper-text"></p>
+          <div id="ahorcado-word" class="ahorcado-word"></div>
+          <div id="ahorcado-keyboard" class="ahorcado-keyboard"></div>
+        </div>
+
+        <div class="btn-group">
+          <button id="btn-ahorcado-reset" class="btn primary hidden">Cambiar turno</button>
+          <button id="btn-ahorcado-lobby" class="btn secondary">Cambiar juego</button>
+        </div>
+      </div>
+
       <div id="waiting-area" class="hidden">
         <p>¡Listo! Esperando a que tu pareja termine...</p>
       </div>
@@ -95,6 +140,7 @@
           <option value="trivia">Trivia de Pareja</option>
           <option value="quien">¿Quién es más probable que...?</option>
           <option value="triki">Triki (Tres en raya)</option>
+          <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
         </select>
         <div class="btn-group">
           <button id="btn-next-round" class="btn primary">Nueva ronda aquí</button>
