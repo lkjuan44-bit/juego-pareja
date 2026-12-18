@@ -149,6 +149,13 @@ input:focus, select:focus {
   width: 100%;
 }
 
+/* Caja para agregar preguntas propias en Trivia */
+.custom-trivia-box {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.16);
+}
+
 .error {
   color: #ff8a8a;
   font-size: 0.9rem;

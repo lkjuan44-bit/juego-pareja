@@ -114,6 +114,7 @@ let currentRound = 1;
 let currentIndex = 0;
 let myAnswers = [];
 let playerNames = [];
+let customTriviaList = [];
 let unsubscribe = null;
 
 // Referencias DOM
@@ -133,6 +134,9 @@ const displayModeBadge = document.getElementById("display-mode-badge");
 const displayProgress = document.getElementById("display-progress");
 const promptText = document.getElementById("prompt-text");
 const btnShareRoom = document.getElementById("btn-share-room");
+
+const customTriviaInput = document.getElementById("custom-trivia-q");
+const btnAddCustomTrivia = document.getElementById("btn-add-custom-trivia");
 
 const controlsMatch = document.getElementById("controls-match");
 const controlsTrivia = document.getElementById("controls-trivia");
@@ -299,6 +303,7 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     players: {
       [name]: { finished: false, answers: [] }
     },
+    customTrivia: [],
     triki: createInitialTriki(name, ""),
     ahorcado: createInitialAhorcado(name)
   });
@@ -324,6 +329,10 @@ function startSession(code, name, mode, round) {
     const data = docSnap.data();
     const playersObj = data.players || {};
     playerNames = Object.keys(playersObj);
+
+    if (Array.isArray(data.customTrivia)) {
+      customTriviaList = data.customTrivia;
+    }
 
     if ((data.round || 1) > currentRound) {
       resetLocalRound(data.mode, data.round);
@@ -624,7 +633,15 @@ btnTrikiLobby.addEventListener("click", () => {
   showView(viewLobby);
 });
 
-// RESTO DE MODOS
+// RESTO DE MODOS (Match, Trivia con preguntas propias y ¿Quién es más probable?)
+function getActiveItems(mode) {
+  const base = CONTENT[mode] || [];
+  if (mode === "trivia") {
+    return [...base, ...customTriviaList];
+  }
+  return base;
+}
+
 function renderQuienButtons() {
   quienButtons.innerHTML = "";
   if (playerNames.length < 2) {
@@ -643,7 +660,7 @@ function renderQuienButtons() {
 }
 
 function renderCurrentPrompt() {
-  const items = CONTENT[currentMode] || [];
+  const items = getActiveItems(currentMode);
   if (currentIndex >= items.length) {
     finishPlayerTurn();
     return;
@@ -681,12 +698,29 @@ document.getElementById("btn-send-trivia").addEventListener("click", () => {
   submitAnswer(val);
 });
 
+// Agregar pregunta personalizada en tiempo real a la Trivia
+btnAddCustomTrivia.addEventListener("click", async () => {
+  const newQ = customTriviaInput.value.trim();
+  if (!newQ || !currentRoom) return;
+
+  const updatedList = [...customTriviaList, newQ];
+  const roomRef = doc(db, "salas", currentRoom);
+  await updateDoc(roomRef, {
+    customTrivia: updatedList
+  });
+
+  customTriviaInput.value = "";
+  displayProgress.textContent = `${currentIndex + 1} / ${getActiveItems("trivia").length}`;
+});
+
 function renderResults(data) {
   resultsRoom.textContent = currentRoom;
   resultsList.innerHTML = "";
   resultsSummary.textContent = "";
 
-  const items = CONTENT[data.mode] || [];
+  const items = data.mode === "trivia"
+    ? [...(CONTENT.trivia || []), ...(data.customTrivia || [])]
+    : (CONTENT[data.mode] || []);
   const players = Object.entries(data.players || {});
   let coincidences = 0;
 

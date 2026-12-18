@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nuestro Juego 💕</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <div class="container">
@@ -21,7 +21,7 @@
       <label for="game-mode">Elige el modo de juego</label>
       <select id="game-mode">
         <option value="match">Match de Planes (15 ideas)</option>
-        <option value="trivia">Trivia de Pareja (12 preguntas)</option>
+        <option value="trivia">Trivia de Pareja (12+ preguntas)</option>
         <option value="quien">¿Quién es más probable que...? (12 preguntas)</option>
         <option value="triki">Triki (Tres en raya)</option>
         <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
@@ -73,6 +73,12 @@
         <div id="controls-trivia" class="hidden">
           <input type="text" id="trivia-answer" placeholder="Escribe tu respuesta..." />
           <button id="btn-send-trivia" class="btn primary">Enviar respuesta</button>
+
+          <div class="custom-trivia-box">
+            <label for="custom-trivia-q">¿Quieres agregar una pregunta propia a esta trivia?</label>
+            <input type="text" id="custom-trivia-q" placeholder="Ej: ¿Qué fue lo que más te gustó de nuestra última cita?" maxlength="120" />
+            <button id="btn-add-custom-trivia" class="btn secondary" style="margin-top:8px;">+ Agregar pregunta a la sala</button>
+          </div>
         </div>
 
         <!-- Botones dinámicos para ¿Quién es más probable? -->
@@ -164,6 +170,6 @@
   </div>
 
   <!-- Firebase SDK (modular vía CDN) -->
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
