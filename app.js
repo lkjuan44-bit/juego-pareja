@@ -9,7 +9,7 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// PEGA AQUÍ TU CONFIGURACIÓN REAL DE FIREBASE
+// CONFIGURACIÓN REAL DE FIREBASE
 const firebaseConfig = {
   apiKey: "AIzaSyAU8Ic9gpVftlYew4QlXMU9abQ9xWX9ktU",
   authDomain: "juego-pareja-fa493.firebaseapp.com",
@@ -65,9 +65,9 @@ function createInitialTriki() {
   };
 }
 
-function createInitialAhorcado(setterIndex = 0) {
+function createInitialAhorcado(setterName = "") {
   return {
-    setterIndex,
+    setterName,
     word: "",
     hint: "",
     guessed: [],
@@ -292,7 +292,7 @@ document.getElementById("btn-create").addEventListener("click", async () => {
       [name]: { finished: false, answers: [] }
     },
     triki: createInitialTriki(),
-    ahorcado: createInitialAhorcado(0)
+    ahorcado: createInitialAhorcado(name)
   });
 
   startSession(code, name, mode, 1);
@@ -381,14 +381,13 @@ function resetLocalRound(mode, round) {
   renderCurrentPrompt();
 }
 
-// RENDER DE EL MUÑECO QUEMADO (AHORCADO)
+// RENDER DE EL MUÑECO QUEMADO (AHORCADO) CORREGIDO
 function renderAhorcado(data) {
-  const hm = data.ahorcado || createInitialAhorcado(0);
   const players = Object.keys(data.players || {});
-  const myIndex = players.indexOf(currentPlayer);
-  const isSetter = myIndex === hm.setterIndex;
-  const setterName = players[hm.setterIndex] || "Jugador 1";
-  const guesserName = players[hm.setterIndex === 0 ? 1 : 0] || "tu pareja";
+  const hm = data.ahorcado || createInitialAhorcado(players[0] || "");
+  const setterName = hm.setterName || players[0] || "Jugador 1";
+  const guesserName = players.find((p) => p !== setterName) || "tu pareja";
+  const isSetter = currentPlayer === setterName;
 
   btnAhorcadoReset.classList.toggle("hidden", hm.status !== "won" && hm.status !== "lost");
 
@@ -414,15 +413,23 @@ function renderAhorcado(data) {
   displayProgress.textContent = `${hm.wrong} / ${MAX_WRONG} errores`;
   ahorcadoHint.textContent = hm.hint ? `Pista: ${hm.hint}` : "";
 
+  // El que adivina solo ve letras adivinadas o guiones bajos
   const displayWord = hm.word
     .split("")
     .map((ch) => {
-      if (ch === " ") return " ";
-      if (hm.guessed.includes(ch) || hm.status === "lost" || isSetter) return ch;
+      if (ch === " ") return "  ";
+      if (hm.guessed.includes(ch) || hm.status === "lost") return ch;
+      if (isSetter) return ch;
       return "_";
     })
     .join(" ");
-  ahorcadoWordEl.textContent = displayWord;
+
+  // Ajuste de tamaño para palabras largas como MICORAZONCITO
+  ahorcadoWordEl.style.fontSize = hm.word.length > 10 ? "1.15rem" : "1.6rem";
+  ahorcadoWordEl.style.letterSpacing = hm.word.length > 10 ? "0.18rem" : "0.3rem";
+  ahorcadoWordEl.textContent = isSetter
+    ? `Tu palabra: ${hm.word}`
+    : displayWord;
 
   if (hm.status === "won") {
     ahorcadoStatus.textContent = `¡${guesserName} adivinó la palabra! 🎉`;
@@ -434,7 +441,14 @@ function renderAhorcado(data) {
     ahorcadoStatus.textContent = "Adivina la palabra letra por letra:";
   }
 
+  // Ocultar el teclado para quien puso la palabra; solo lo ve quien adivina
   ahorcadoKeyboard.innerHTML = "";
+  if (isSetter) {
+    ahorcadoKeyboard.classList.add("hidden");
+    return;
+  }
+  ahorcadoKeyboard.classList.remove("hidden");
+
   ALPHABET.forEach((letter) => {
     const btn = document.createElement("button");
     btn.className = "key-btn";
@@ -444,7 +458,7 @@ function renderAhorcado(data) {
     if (already) {
       btn.classList.add(hm.word.includes(letter) ? "correct" : "wrong");
     }
-    btn.disabled = already || isSetter || hm.status !== "playing";
+    btn.disabled = already || hm.status !== "playing";
 
     btn.addEventListener("click", () => handleGuessLetter(letter, hm));
     ahorcadoKeyboard.appendChild(btn);
@@ -461,7 +475,7 @@ btnStartAhorcado.addEventListener("click", async () => {
 
   const roomRef = doc(db, "salas", currentRoom);
   const snap = await getDoc(roomRef);
-  const hm = snap.data().ahorcado || createInitialAhorcado(0);
+  const hm = snap.data().ahorcado || createInitialAhorcado(currentPlayer);
 
   secretWordInput.value = "";
   secretHintInput.value = "";
@@ -469,6 +483,7 @@ btnStartAhorcado.addEventListener("click", async () => {
   await updateDoc(roomRef, {
     ahorcado: {
       ...hm,
+      setterName: currentPlayer,
       word: cleanWord,
       hint,
       guessed: [],
@@ -505,8 +520,10 @@ async function handleGuessLetter(letter, hm) {
 btnAhorcadoReset.addEventListener("click", async () => {
   const roomRef = doc(db, "salas", currentRoom);
   const snap = await getDoc(roomRef);
-  const hm = snap.data().ahorcado || createInitialAhorcado(0);
-  const nextSetter = hm.setterIndex === 0 ? 1 : 0;
+  const data = snap.data();
+  const players = Object.keys(data.players || {});
+  const hm = data.ahorcado || createInitialAhorcado(players[0] || "");
+  const nextSetter = players.find((p) => p !== hm.setterName) || currentPlayer;
 
   await updateDoc(roomRef, {
     ahorcado: createInitialAhorcado(nextSetter)
@@ -711,7 +728,7 @@ document.getElementById("btn-next-round").addEventListener("click", async () => 
     players: resetPlayers
   };
   if (newMode === "triki") payload.triki = createInitialTriki();
-  if (newMode === "ahorcado") payload.ahorcado = createInitialAhorcado(0);
+  if (newMode === "ahorcado") payload.ahorcado = createInitialAhorcado(currentPlayer);
 
   await updateDoc(roomRef, payload);
 });
