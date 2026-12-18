@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nuestro Juego 💕</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💕 Nuestro Juego</h1>
+      <p class="subtitle">Jueguen en tiempo real desde sus celulares</p>
+    </header>
+
+    <!-- PANTALLA 1: INICIO / SALA -->
+    <section id="view-lobby" class="card">
+      <label for="player-name">Tu nombre o apodo</label>
+      <input type="text" id="player-name" placeholder="Ej: Juan" maxlength="20" />
+
+      <label for="room-code">Código de sala</label>
+      <input type="text" id="room-code" placeholder="Ej: LOVE24" maxlength="10" />
+
+      <label for="game-mode">Elige el modo de juego</label>
+      <select id="game-mode">
+        <option value="match">Match de Planes</option>
+        <option value="trivia">Trivia de Pareja</option>
+      </select>
+
+      <div class="btn-group">
+        <button id="btn-create" class="btn primary">Crear sala</button>
+        <button id="btn-join" class="btn secondary">Unirme a sala</button>
+      </div>
+      <p id="lobby-error" class="error hidden"></p>
+    </section>
+
+    <!-- PANTALLA 2: JUEGO EN CURSO -->
+    <section id="view-game" class="card hidden">
+      <div class="room-bar">
+        <span>Sala: <strong id="display-room"></strong></span>
+        <span id="display-progress"></span>
+      </div>
+
+      <div id="question-area">
+        <h2 id="prompt-text">Cargando...</h2>
+
+        <!-- Botones para Match de Planes -->
+        <div id="controls-match" class="btn-group hidden">
+          <button id="btn-no" class="btn danger">Paso</button>
+          <button id="btn-yes" class="btn success">¡Sí, vamos!</button>
+        </div>
+
+        <!-- Input para Trivia -->
+        <div id="controls-trivia" class="hidden">
+          <input type="text" id="trivia-answer" placeholder="Escribe tu respuesta..." />
+          <button id="btn-send-trivia" class="btn primary">Enviar respuesta</button>
+        </div>
+      </div>
+
+      <div id="waiting-area" class="hidden">
+        <p>¡Listo! Esperando a que tu pareja termine...</p>
+      </div>
+    </section>
+
+    <!-- PANTALLA 3: RESULTADOS -->
+    <section id="view-results" class="card hidden">
+      <h2>Resultados de la sala <span id="results-room"></span></h2>
+      <div id="results-list"></div>
+      <button id="btn-restart" class="btn primary">Jugar otra vez</button>
+    </section>
+  </div>
+
+  <!-- Firebase SDK (modular vía CDN) -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
