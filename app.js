@@ -223,12 +223,11 @@ async function joinRoomByCode(code) {
   }
 
   const data = snap.data();
-  const existingTriki = data.triki || createInitialTriki();
+  const existingTriki = data.triki || createInitialTriki("", "");
   const updatePayload = {
     [`players.${name}`]: { finished: false, answers: [] }
   };
 
-  // Asignar explícitamente al segundo jugador como O en Triki si no está asignado
   if (!existingTriki.playerO && existingTriki.playerX !== name) {
     updatePayload["triki.playerO"] = name;
   }
@@ -538,18 +537,21 @@ btnAhorcadoLobby.addEventListener("click", () => {
   showView(viewLobby);
 });
 
-// RENDER DE TRIKI EN TIEMPO REAL — Por nombre explícito (sin depender del orden de Firestore)
+// RENDER DE TRIKI — 100% basado en playerX y playerO guardados en Firestore
 function renderTriki(data) {
   const players = Object.keys(data.players || {});
-  const triki = data.triki || createInitialTriki(players[0] || "", players[1] || "");
+  const triki = data.triki || createInitialTriki("", "");
   const board = triki.board || ["", "", "", "", "", "", "", "", ""];
 
-  const xName = triki.playerX || players[0] || "Jugador 1";
-  const oName = triki.playerO || players.find((p) => p !== xName) || "";
-  const mySymbol = currentPlayer === xName ? "X" : "O";
+  const xName = triki.playerX || "";
+  const oName = triki.playerO || "";
 
-  if (players.length < 2 || !oName) {
-    trikiStatus.textContent = `Eres ${mySymbol}. Esperando a que tu pareja se una...`;
+  let mySymbol = "";
+  if (currentPlayer === xName) mySymbol = "X";
+  else if (currentPlayer === oName) mySymbol = "O";
+
+  if (!xName || !oName || players.length < 2) {
+    trikiStatus.textContent = `Eres ${mySymbol || "X"}. Esperando a que tu pareja se una...`;
   } else if (triki.winner === "EMPATE") {
     trikiStatus.textContent = "¡Empate! Nadie ganó esta ronda.";
   } else if (triki.winner) {
@@ -572,10 +574,11 @@ function renderTriki(data) {
     btn.textContent = cell;
 
     const canPlay =
-      players.length >= 2 &&
+      Boolean(xName) &&
       Boolean(oName) &&
       !triki.winner &&
       cell === "" &&
+      mySymbol !== "" &&
       triki.turn === mySymbol;
 
     btn.disabled = !canPlay;
@@ -611,7 +614,6 @@ btnTrikiReset.addEventListener("click", async () => {
   const oldX = oldTriki.playerX || players[0] || "";
   const oldO = oldTriki.playerO || players.find((p) => p !== oldX) || "";
 
-  // En la revancha se invierten X y O para que empiece el otro
   await updateDoc(roomRef, {
     triki: createInitialTriki(oldO || oldX, oldX)
   });
