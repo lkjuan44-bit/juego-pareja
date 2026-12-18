@@ -18,9 +18,6 @@
       <label for="player-name">Tu nombre o apodo</label>
       <input type="text" id="player-name" placeholder="Ej: Juan" maxlength="20" />
 
-      <label for="room-code">Código de sala</label>
-      <input type="text" id="room-code" placeholder="Ej: JUANSOR" maxlength="10" />
-
       <label for="game-mode">Elige el modo de juego</label>
       <select id="game-mode">
         <option value="match">Match de Planes (15 ideas)</option>
@@ -31,10 +28,26 @@
       </select>
 
       <div class="btn-group">
-        <button id="btn-create" class="btn primary">Crear sala</button>
-        <button id="btn-join" class="btn secondary">Unirme a sala</button>
+        <button id="btn-create" class="btn primary">Crear sala nueva</button>
       </div>
       <p id="lobby-error" class="error hidden"></p>
+
+      <!-- LISTA DE SALAS DISPONIBLES -->
+      <div class="available-rooms-box">
+        <h3 class="rooms-title">Salas disponibles</h3>
+        <div id="available-rooms-list" class="rooms-list">
+          <p class="helper-text">Buscando salas...</p>
+        </div>
+      </div>
+
+      <!-- OPCIÓN MANUAL POR CÓDIGO (RESPALDO) -->
+      <div class="manual-join-box">
+        <label for="room-code">¿Tienes un código? Únete directo:</label>
+        <div class="inline-group">
+          <input type="text" id="room-code" placeholder="Ej: A7K2P9" maxlength="10" />
+          <button id="btn-join" class="btn secondary">Unirme</button>
+        </div>
+      </div>
     </section>
 
     <!-- PANTALLA 2: JUEGO EN CURSO -->

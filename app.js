@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore,
+  collection,
   doc,
   setDoc,
   getDoc,
@@ -16,9 +17,7 @@ const firebaseConfig = {
   storageBucket: "juego-pareja-fa493.firebasestorage.app",
   messagingSenderId: "132246592643",
   appId: "1:132246592643:web:4f6ab1519eaa9a2dde0fb6",
-  measurementId: "G-158GQZNQKP"
 };
-
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -96,6 +95,15 @@ function normalizeWord(str) {
     .trim();
 }
 
+function generateRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
 // Estado local
 let currentRoom = "";
 let currentPlayer = "";
@@ -116,6 +124,7 @@ const roomCodeInput = document.getElementById("room-code");
 const gameModeSelect = document.getElementById("game-mode");
 const nextGameModeSelect = document.getElementById("next-game-mode");
 const lobbyError = document.getElementById("lobby-error");
+const availableRoomsList = document.getElementById("available-rooms-list");
 
 const displayRoom = document.getElementById("display-room");
 const displayModeBadge = document.getElementById("display-mode-badge");
@@ -155,7 +164,7 @@ const resultsRoom = document.getElementById("results-room");
 const resultsSummary = document.getElementById("results-summary");
 const resultsList = document.getElementById("results-list");
 
-// Prellenar código de sala si viene en la URL (?sala=JUANSOR)
+// Prellenar código de sala si viene en la URL (?sala=XXXXXX)
 const urlParams = new URLSearchParams(window.location.search);
 const prefillRoom = urlParams.get("sala");
 if (prefillRoom) {
@@ -191,15 +200,89 @@ function normalizeRoom(code) {
   return code.trim().toUpperCase();
 }
 
-// Crear sala
-document.getElementById("btn-create").addEventListener("click", async () => {
+// Función reutilizable para unirse a cualquier sala por código
+async function joinRoomByCode(code) {
   const name = playerNameInput.value.trim();
-  const code = normalizeRoom(roomCodeInput.value);
-  const mode = gameModeSelect.value;
+  const cleanCode = normalizeRoom(code);
 
-  if (!name || !code) return showError("Escribe tu nombre y un código de sala.");
+  if (!name) {
+    return showError("Primero escribe tu nombre o apodo arriba.");
+  }
+  if (!cleanCode) {
+    return showError("Escribe o selecciona un código de sala.");
+  }
   lobbyError.classList.add("hidden");
 
+  const roomRef = doc(db, "salas", cleanCode);
+  const snap = await getDoc(roomRef);
+
+  if (!snap.exists()) {
+    return showError("Esa sala no existe. Revisa el código o crea una nueva.");
+  }
+
+  const data = snap.data();
+  await updateDoc(roomRef, {
+    [`players.${name}`]: { finished: false, answers: [] }
+  });
+
+  startSession(cleanCode, name, data.mode, data.round || 1);
+}
+
+// Escuchar salas disponibles en tiempo real
+function listenAvailableRooms() {
+  const salasRef = collection(db, "salas");
+  onSnapshot(salasRef, (snapshot) => {
+    const rooms = [];
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const players = Object.keys(data.players || {});
+      if (players.length === 1) {
+        rooms.push({
+          id: docSnap.id,
+          host: players[0],
+          mode: data.mode,
+          createdAt: data.createdAt || 0
+        });
+      }
+    });
+
+    rooms.sort((a, b) => b.createdAt - a.createdAt);
+
+    if (rooms.length === 0) {
+      availableRoomsList.innerHTML = `<p class="helper-text">No hay salas esperando. ¡Crea una nueva!</p>`;
+      return;
+    }
+
+    availableRoomsList.innerHTML = "";
+    rooms.forEach((room) => {
+      const card = document.createElement("div");
+      card.className = "room-card";
+      card.innerHTML = `
+        <div class="room-card-info">
+          <strong>${room.id}</strong>
+          <span>${room.host} • ${MODE_LABELS[room.mode] || room.mode}</span>
+        </div>
+        <button class="btn-join-card">Unirme</button>
+      `;
+      card.querySelector(".btn-join-card").addEventListener("click", () => {
+        joinRoomByCode(room.id);
+      });
+      availableRoomsList.appendChild(card);
+    });
+  });
+}
+
+listenAvailableRooms();
+
+// Crear sala con código automático
+document.getElementById("btn-create").addEventListener("click", async () => {
+  const name = playerNameInput.value.trim();
+  const mode = gameModeSelect.value;
+
+  if (!name) return showError("Escribe tu nombre o apodo para crear la sala.");
+  lobbyError.classList.add("hidden");
+
+  const code = generateRoomCode();
   const roomRef = doc(db, "salas", code);
   await setDoc(roomRef, {
     mode,
@@ -215,27 +298,9 @@ document.getElementById("btn-create").addEventListener("click", async () => {
   startSession(code, name, mode, 1);
 });
 
-// Unirse a sala
-document.getElementById("btn-join").addEventListener("click", async () => {
-  const name = playerNameInput.value.trim();
-  const code = normalizeRoom(roomCodeInput.value);
-
-  if (!name || !code) return showError("Escribe tu nombre y el código de sala.");
-  lobbyError.classList.add("hidden");
-
-  const roomRef = doc(db, "salas", code);
-  const snap = await getDoc(roomRef);
-
-  if (!snap.exists()) {
-    return showError("Esa sala no existe. Revisa el código o créala.");
-  }
-
-  const data = snap.data();
-  await updateDoc(roomRef, {
-    [`players.${name}`]: { finished: false, answers: [] }
-  });
-
-  startSession(code, name, data.mode, data.round || 1);
+// Unirse manualmente por código
+document.getElementById("btn-join").addEventListener("click", () => {
+  joinRoomByCode(roomCodeInput.value);
 });
 
 function startSession(code, name, mode, round) {
@@ -327,7 +392,6 @@ function renderAhorcado(data) {
 
   btnAhorcadoReset.classList.toggle("hidden", hm.status !== "won" && hm.status !== "lost");
 
-  // Mostrar partes del muñeco según errores
   for (let i = 1; i <= MAX_WRONG; i++) {
     const part = document.getElementById(`hm-part-${i}`);
     if (part) part.classList.toggle("hidden", i > hm.wrong);
@@ -345,7 +409,6 @@ function renderAhorcado(data) {
     return;
   }
 
-  // Modo juego o finalizado
   ahorcadoSetup.classList.add("hidden");
   ahorcadoPlay.classList.remove("hidden");
   displayProgress.textContent = `${hm.wrong} / ${MAX_WRONG} errores`;

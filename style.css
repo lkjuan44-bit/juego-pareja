@@ -94,6 +94,16 @@ input:focus, select:focus {
 .danger { background: #e74c3c; color: #fff; }
 .choice { background: #8e63ce; color: #fff; }
 
+.share-btn {
+  width: 100%;
+  background: rgba(46, 204, 113, 0.2);
+  border: 1px solid rgba(46, 204, 113, 0.45);
+  color: #a8f5c6;
+  font-size: 0.85rem;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+
 .room-bar {
   display: flex;
   justify-content: space-between;
@@ -146,6 +156,86 @@ input:focus, select:focus {
   text-align: center;
 }
 
+/* Lista de salas disponibles */
+.available-rooms-box {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.rooms-title {
+  font-size: 0.95rem;
+  color: #ff9ebc;
+  margin-bottom: 10px;
+}
+
+.rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.room-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 10px 12px;
+  gap: 10px;
+}
+
+.room-card-info {
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.room-card-info strong {
+  color: #fff;
+  letter-spacing: 0.05rem;
+}
+
+.room-card-info span {
+  display: block;
+  color: #c9b6e4;
+  font-size: 0.78rem;
+}
+
+.btn-join-card {
+  background: #2ecc71;
+  color: #0b2415;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.btn-join-card:active {
+  transform: scale(0.95);
+}
+
+.manual-join-box {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.inline-group {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-group .btn {
+  flex: 0 0 auto;
+  padding: 0 18px;
+}
+
+/* Resultados */
 #results-list {
   max-height: 360px;
   overflow-y: auto;
@@ -181,16 +271,6 @@ input:focus, select:focus {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.hidden {
-  display: none;
-}
-
-#waiting-area {
-  text-align: center;
-  padding: 24px 0;
-  color: #d9c9f0;
 }
 
 /* Estilos para Triki (Tres en raya) */
@@ -233,28 +313,9 @@ input:focus, select:focus {
   transform: scale(0.95);
 }
 
-.triki-cell.x {
-  color: #ff6b9d;
-}
-
-.triki-cell.o {
-  color: #5eead4;
-}
-
-.triki-cell:disabled {
-  cursor: default;
-}
-
-/* Botón de compartir sala */
-.share-btn {
-  width: 100%;
-  background: rgba(46, 204, 113, 0.2);
-  border: 1px solid rgba(46, 204, 113, 0.45);
-  color: #a8f5c6;
-  font-size: 0.85rem;
-  padding: 8px 12px;
-  margin-bottom: 14px;
-}
+.triki-cell.x { color: #ff6b9d; }
+.triki-cell.o { color: #5eead4; }
+.triki-cell:disabled { cursor: default; }
 
 /* Estilos para El muñeco quemado (Ahorcado) */
 .hangman-svg-wrap {
@@ -312,4 +373,14 @@ input:focus, select:focus {
 .key-btn:disabled {
   cursor: default;
   opacity: 0.85;
+}
+
+.hidden {
+  display: none;
+}
+
+#waiting-area {
+  text-align: center;
+  padding: 24px 0;
+  color: #d9c9f0;
 }
