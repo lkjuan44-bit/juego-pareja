@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nuestro Juego 💕</title>
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ff5c8a" />
   <link rel="apple-touch-icon" href="icon.png" />
@@ -30,6 +30,7 @@
         <option value="triki">Triki (Tres en raya)</option>
         <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
         <option value="bomba">Hablar para ganar (Bomba)</option>
+        <option value="memoria">Memoria de Parejas (4x4)</option>
       </select>
 
       <div class="btn-group">
@@ -147,7 +148,7 @@
         </div>
       </div>
 
-      <!-- HABLAR PARA GANAR (BOMBA ASIMÉTRICA v9) -->
+      <!-- HABLAR PARA GANAR (BOMBA ASIMÉTRICA v10) -->
       <div id="bomba-area" class="hidden">
         <p id="bomba-status" class="triki-status">Esperando al otro jugador...</p>
         <div class="bomba-hud">
@@ -189,6 +190,17 @@
         </div>
       </div>
 
+      <!-- MEMORIA DE PAREJAS (4x4) -->
+      <div id="memoria-area" class="hidden">
+        <p id="memoria-status" class="triki-status">Esperando al otro jugador...</p>
+        <div id="memoria-scores" class="memoria-scores"></div>
+        <div id="memoria-board" class="memoria-board"></div>
+        <div class="btn-group">
+          <button id="btn-memoria-reset" class="btn primary hidden">Revancha</button>
+          <button id="btn-memoria-lobby" class="btn secondary">Cambiar juego</button>
+        </div>
+      </div>
+
       <div id="waiting-area" class="hidden">
         <p>¡Listo! Esperando a que tu pareja termine...</p>
       </div>
@@ -209,6 +221,7 @@
           <option value="triki">Triki (Tres en raya)</option>
           <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
           <option value="bomba">Hablar para ganar (Bomba)</option>
+          <option value="memoria">Memoria de Parejas (4x4)</option>
         </select>
         <div class="btn-group">
           <button id="btn-next-round" class="btn primary">Nueva ronda aquí</button>
@@ -219,6 +232,6 @@
   </div>
 
   <!-- Firebase SDK (modular vía CDN) -->
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>

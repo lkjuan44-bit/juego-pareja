@@ -48,7 +48,8 @@ const MODE_LABELS = {
   quien: "¿Quién es más probable?",
   triki: "Triki",
   ahorcado: "Muñeco quemado",
-  bomba: "Hablar para ganar"
+  bomba: "Hablar para ganar",
+  memoria: "Memoria 4x4"
 };
 
 const WIN_COMBOS = [
@@ -74,6 +75,7 @@ const BOMBA_COLOR_LABELS = {
   amarillo: "AMARILLO"
 };
 const BOMBA_SYM_LIST = ["★", "♥", "◆", "●"];
+const MEMORIA_EMOJIS = ["❤️", "🍕", "🌙", "🎵", "✈️", "🎮", "🍫", "🔥"];
 
 function generateRandomCodeMap() {
   const used = new Set();
@@ -107,6 +109,20 @@ function playBeep(freq = 880, durationMs = 70) {
   } catch {
     // Si el navegador bloquea el audio sin interacción previa, se ignora
   }
+}
+
+function createInitialMemoria(turnPlayer = "") {
+  const deck = [...MEMORIA_EMOJIS, ...MEMORIA_EMOJIS]
+    .sort(() => Math.random() - 0.5);
+  return {
+    deck,
+    matched: [],   // índices ya encontrados
+    flipped: [],   // 0, 1 o 2 índices volteados ahora mismo
+    turnPlayer,
+    pairs: {},     // { nombreJugador: cantidad }
+    winner: "",
+    busy: false
+  };
 }
 
 function createInitialTriki(playerX = "", playerO = "") {
@@ -298,6 +314,13 @@ const bombaExpertView = document.getElementById("bomba-expert-view");
 const bombaManualContent = document.getElementById("bomba-manual-content");
 const btnBombaReset = document.getElementById("btn-bomba-reset");
 const btnBombaLobby = document.getElementById("btn-bomba-lobby");
+
+const memoriaArea = document.getElementById("memoria-area");
+const memoriaStatus = document.getElementById("memoria-status");
+const memoriaScoresEl = document.getElementById("memoria-scores");
+const memoriaBoardEl = document.getElementById("memoria-board");
+const btnMemoriaReset = document.getElementById("btn-memoria-reset");
+const btnMemoriaLobby = document.getElementById("btn-memoria-lobby");
 
 const triviaAnswerInput = document.getElementById("trivia-answer");
 const questionArea = document.getElementById("question-area");
@@ -504,7 +527,8 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     customTrivia: [],
     triki: createInitialTriki(name, ""),
     ahorcado: createInitialAhorcado(name),
-    bomba: createInitialBomba(name, "", "normal")
+    bomba: createInitialBomba(name, "", "normal"),
+    memoria: createInitialMemoria(name)
   });
 
   startSession(code, name, mode, 1);
@@ -553,6 +577,11 @@ function startSession(code, name, mode, round) {
       return;
     }
 
+    if (currentMode === "memoria") {
+      renderMemoria(data);
+      return;
+    }
+
     if (currentMode === "quien") {
       renderQuienButtons();
     }
@@ -582,6 +611,7 @@ function resetLocalRound(mode, round) {
   trikiArea.classList.add("hidden");
   ahorcadoArea.classList.add("hidden");
   bombaArea.classList.add("hidden");
+  memoriaArea.classList.add("hidden");
 
   if (mode === "triki") {
     trikiArea.classList.remove("hidden");
@@ -604,6 +634,13 @@ function resetLocalRound(mode, round) {
     return;
   }
 
+  if (mode === "memoria") {
+    memoriaArea.classList.remove("hidden");
+    displayProgress.textContent = "8 parejas";
+    showView(viewGame);
+    return;
+  }
+
   questionArea.classList.remove("hidden");
   controlsMatch.classList.toggle("hidden", mode !== "match");
   controlsTrivia.classList.toggle("hidden", mode !== "trivia");
@@ -614,7 +651,147 @@ function resetLocalRound(mode, round) {
 }
 
 // =========================
-// HABLAR PARA GANAR (BOMBA v9)
+// MEMORIA DE PAREJAS (4x4)
+// =========================
+function renderMemoria(data) {
+  const players = Object.keys(data.players || {});
+  const mem = data.memoria || createInitialMemoria(players[0] || "");
+  const turnPlayer = mem.turnPlayer || players[0] || "";
+  const isMyTurn = currentPlayer === turnPlayer;
+  const pairs = mem.pairs || {};
+  const matched = mem.matched || [];
+  const flipped = mem.flipped || [];
+  const deck = mem.deck || [];
+
+  memoriaScoresEl.textContent = players
+    .map((p) => `${p}: ${pairs[p] || 0} parejas`)
+    .join("  •  ");
+
+  if (players.length < 2) {
+    memoriaStatus.textContent = "Esperando a que tu pareja se una...";
+  } else if (mem.winner === "EMPATE") {
+    memoriaStatus.textContent = "¡Empate 4 a 4! Nadie ganó esta ronda.";
+  } else if (mem.winner) {
+    memoriaStatus.textContent = `¡Ganó ${mem.winner}! 🎉`;
+    const celKey = `mem-${currentRound}-${mem.winner}-${matched.length}`;
+    if (lastCelebratedKey !== celKey) {
+      lastCelebratedKey = celKey;
+      celebrate();
+    }
+  } else {
+    memoriaStatus.textContent = isMyTurn
+      ? "Tu turno: voltea 2 cartas"
+      : `Turno de ${turnPlayer}...`;
+  }
+
+  btnMemoriaReset.classList.toggle("hidden", !mem.winner);
+  memoriaBoardEl.innerHTML = "";
+
+  deck.forEach((emoji, idx) => {
+    const btn = document.createElement("button");
+    const isMatched = matched.includes(idx);
+    const isFlipped = flipped.includes(idx);
+
+    btn.className = "mem-card";
+    if (isMatched) btn.classList.add("matched");
+    else if (isFlipped) btn.classList.add("revealed");
+
+    btn.textContent = isMatched || isFlipped ? emoji : "❓";
+
+    const canClick =
+      players.length >= 2 &&
+      !mem.winner &&
+      !mem.busy &&
+      isMyTurn &&
+      !isMatched &&
+      !isFlipped &&
+      flipped.length < 2;
+
+    btn.disabled = !canClick;
+    btn.addEventListener("click", () => handleMemoriaFlip(idx, data));
+    memoriaBoardEl.appendChild(btn);
+  });
+}
+
+async function handleMemoriaFlip(idx, data) {
+  const players = Object.keys(data.players || {});
+  const mem = data.memoria;
+  if (!mem || mem.busy) return;
+
+  const roomRef = doc(db, "salas", currentRoom);
+  const flipped = [...(mem.flipped || []), idx];
+
+  if (flipped.length === 1) {
+    playBeep(700, 45);
+    await updateDoc(roomRef, { "memoria.flipped": flipped });
+    return;
+  }
+
+  // Ya van 2 cartas volteadas
+  const [a, b] = flipped;
+  const isMatch = mem.deck[a] === mem.deck[b];
+
+  if (isMatch) {
+    playBeep(1150, 90);
+    const newMatched = [...(mem.matched || []), a, b];
+    const newPairs = { ...(mem.pairs || {}) };
+    newPairs[currentPlayer] = (newPairs[currentPlayer] || 0) + 1;
+
+    const payload = {
+      "memoria.matched": newMatched,
+      "memoria.flipped": [],
+      "memoria.pairs": newPairs
+    };
+
+    if (newMatched.length >= mem.deck.length) {
+      const p1 = players[0];
+      const p2 = players[1];
+      const s1 = newPairs[p1] || 0;
+      const s2 = newPairs[p2] || 0;
+      if (s1 > s2) {
+        payload["memoria.winner"] = p1;
+        payload[`scores.${p1}`] = increment(1);
+      } else if (s2 > s1) {
+        payload["memoria.winner"] = p2;
+        payload[`scores.${p2}`] = increment(1);
+      } else {
+        payload["memoria.winner"] = "EMPATE";
+      }
+    }
+
+    await updateDoc(roomRef, payload);
+  } else {
+    playBeep(320, 90);
+    await updateDoc(roomRef, {
+      "memoria.flipped": flipped,
+      "memoria.busy": true
+    });
+
+    const nextPlayer = players.find((p) => p !== currentPlayer) || currentPlayer;
+    setTimeout(async () => {
+      await updateDoc(roomRef, {
+        "memoria.flipped": [],
+        "memoria.turnPlayer": nextPlayer,
+        "memoria.busy": false
+      });
+    }, 950);
+  }
+}
+
+btnMemoriaReset.addEventListener("click", async () => {
+  const roomRef = doc(db, "salas", currentRoom);
+  await updateDoc(roomRef, {
+    memoria: createInitialMemoria(currentPlayer)
+  });
+});
+
+btnMemoriaLobby.addEventListener("click", () => {
+  if (unsubscribe) unsubscribe();
+  showView(viewLobby);
+});
+
+// =========================
+// HABLAR PARA GANAR (BOMBA v10)
 // =========================
 function renderBomba(data) {
   const players = Object.keys(data.players || {});
@@ -1334,6 +1511,9 @@ document.getElementById("btn-next-round").addEventListener("click", async () => 
   if (newMode === "bomba") {
     const otherPlayer = playerNames.find((p) => p !== currentPlayer) || "";
     payload.bomba = createInitialBomba(currentPlayer, otherPlayer, "normal");
+  }
+  if (newMode === "memoria") {
+    payload.memoria = createInitialMemoria(currentPlayer);
   }
 
   await updateDoc(roomRef, payload);

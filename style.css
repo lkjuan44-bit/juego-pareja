@@ -438,7 +438,7 @@ input:focus, select:focus {
   opacity: 0.85;
 }
 
-/* Estilos para Hablar para ganar (Bomba asimétrica v9) */
+/* Estilos para Hablar para ganar (Bomba asimétrica v10) */
 .bomba-hud {
   display: flex;
   justify-content: space-between;
@@ -583,6 +583,56 @@ input:focus, select:focus {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+}
+
+/* Estilos para Memoria de Parejas (4x4) */
+.memoria-scores {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #5eead4;
+  margin-bottom: 12px;
+}
+
+.memoria-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-width: 300px;
+  margin: 0 auto 16px;
+}
+
+.mem-card {
+  aspect-ratio: 1 / 1;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(108, 74, 182, 0.55);
+  color: #fff;
+  font-size: 1.8rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+
+.mem-card:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.mem-card.revealed {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #ff6b9d;
+}
+
+.mem-card.matched {
+  background: rgba(46, 204, 113, 0.28);
+  border-color: #2ecc71;
+  cursor: default;
+}
+
+.mem-card:disabled {
+  cursor: default;
 }
 
 .hidden {
