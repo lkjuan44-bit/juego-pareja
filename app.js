@@ -6,7 +6,8 @@ import {
   setDoc,
   getDoc,
   updateDoc,
-  onSnapshot
+  onSnapshot,
+  increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // CONFIGURACIÓN REAL DE FIREBASE
@@ -115,6 +116,7 @@ let currentIndex = 0;
 let myAnswers = [];
 let playerNames = [];
 let customTriviaList = [];
+let lastCelebratedKey = "";
 let unsubscribe = null;
 
 // Referencias DOM
@@ -134,6 +136,7 @@ const displayModeBadge = document.getElementById("display-mode-badge");
 const displayProgress = document.getElementById("display-progress");
 const promptText = document.getElementById("prompt-text");
 const btnShareRoom = document.getElementById("btn-share-room");
+const scoreboardEl = document.getElementById("scoreboard");
 
 const customTriviaInput = document.getElementById("custom-trivia-q");
 const btnAddCustomTrivia = document.getElementById("btn-add-custom-trivia");
@@ -169,6 +172,35 @@ const waitingArea = document.getElementById("waiting-area");
 const resultsRoom = document.getElementById("results-room");
 const resultsSummary = document.getElementById("results-summary");
 const resultsList = document.getElementById("results-list");
+
+// Confeti y vibración suave
+function celebrate() {
+  if (navigator.vibrate) {
+    navigator.vibrate([80, 40, 120]);
+  }
+  const colors = ["#ff5c8a", "#2ecc71", "#ffd166", "#5eead4", "#a78bfa"];
+  for (let i = 0; i < 36; i++) {
+    const piece = document.createElement("div");
+    piece.className = "confetti-piece";
+    piece.style.left = `${Math.random() * 100}vw`;
+    piece.style.backgroundColor = colors[i % colors.length];
+    piece.style.animationDuration = `${1.5 + Math.random() * 1.2}s`;
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), 2800);
+  }
+}
+
+// Marcador acumulado en la sala
+function renderScoreboard(data) {
+  const players = Object.keys(data.players || {});
+  const scores = data.scores || {};
+  if (players.length < 2) {
+    scoreboardEl.classList.add("hidden");
+    return;
+  }
+  scoreboardEl.classList.remove("hidden");
+  scoreboardEl.textContent = "🏆 " + players.map((p) => `${p}: ${scores[p] || 0}`).join("  •  ");
+}
 
 // Prellenar código de sala si viene en la URL (?sala=XXXXXX)
 const urlParams = new URLSearchParams(window.location.search);
@@ -303,6 +335,7 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     players: {
       [name]: { finished: false, answers: [] }
     },
+    scores: {},
     customTrivia: [],
     triki: createInitialTriki(name, ""),
     ahorcado: createInitialAhorcado(name)
@@ -329,6 +362,7 @@ function startSession(code, name, mode, round) {
     const data = docSnap.data();
     const playersObj = data.players || {};
     playerNames = Object.keys(playersObj);
+    renderScoreboard(data);
 
     if (Array.isArray(data.customTrivia)) {
       customTriviaList = data.customTrivia;
@@ -445,6 +479,11 @@ function renderAhorcado(data) {
 
   if (hm.status === "won") {
     ahorcadoStatus.textContent = `¡${guesserName} adivinó la palabra! 🎉`;
+    const celKey = `hm-${currentRound}-${hm.word}-${hm.guessed.length}`;
+    if (lastCelebratedKey !== celKey) {
+      lastCelebratedKey = celKey;
+      celebrate();
+    }
   } else if (hm.status === "lost") {
     ahorcadoStatus.textContent = `¡Se quemó el muñeco! No lograron adivinarla.`;
   } else if (isSetter) {
@@ -518,14 +557,18 @@ async function handleGuessLetter(letter, hm) {
   else if (lost) status = "lost";
 
   const roomRef = doc(db, "salas", currentRoom);
-  await updateDoc(roomRef, {
+  const payload = {
     ahorcado: {
       ...hm,
       guessed: newGuessed,
       wrong: newWrong,
       status
     }
-  });
+  };
+  if (won) {
+    payload[`scores.${currentPlayer}`] = increment(1);
+  }
+  await updateDoc(roomRef, payload);
 }
 
 btnAhorcadoReset.addEventListener("click", async () => {
@@ -566,6 +609,11 @@ function renderTriki(data) {
   } else if (triki.winner) {
     const winName = triki.winner === "X" ? xName : oName;
     trikiStatus.textContent = `¡Ganó ${winName} (${triki.winner})!`;
+    const celKey = `triki-${currentRound}-${triki.board.join("")}`;
+    if (lastCelebratedKey !== celKey) {
+      lastCelebratedKey = celKey;
+      celebrate();
+    }
   } else {
     const turnName = triki.turn === "X" ? xName : oName;
     const isMyTurn = triki.turn === mySymbol;
@@ -603,7 +651,7 @@ async function handleTrikiMove(idx, board, symbol, xName, oName) {
   const nextTurn = symbol === "X" ? "O" : "X";
 
   const roomRef = doc(db, "salas", currentRoom);
-  await updateDoc(roomRef, {
+  const payload = {
     triki: {
       board: newBoard,
       playerX: xName,
@@ -611,7 +659,12 @@ async function handleTrikiMove(idx, board, symbol, xName, oName) {
       turn: nextTurn,
       winner
     }
-  });
+  };
+  if (winner === "X" || winner === "O") {
+    const winnerName = winner === "X" ? xName : oName;
+    payload[`scores.${winnerName}`] = increment(1);
+  }
+  await updateDoc(roomRef, payload);
 }
 
 btnTrikiReset.addEventListener("click", async () => {
