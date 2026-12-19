@@ -47,7 +47,8 @@ const MODE_LABELS = {
   trivia: "Trivia",
   quien: "¿Quién es más probable?",
   triki: "Triki",
-  ahorcado: "Muñeco quemado"
+  ahorcado: "Muñeco quemado",
+  bomba: "Hablar para ganar"
 };
 
 const WIN_COMBOS = [
@@ -58,6 +59,22 @@ const WIN_COMBOS = [
 
 const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
 const MAX_WRONG = 6;
+const BOMBA_DURATION_SEC = 60;
+const BOMBA_MAX_STRIKES = 2;
+
+const BOMBA_COLORS = ["rojo", "azul", "verde", "amarillo"];
+const BOMBA_COLOR_LABELS = {
+  rojo: "ROJO",
+  azul: "AZUL",
+  verde: "VERDE",
+  amarillo: "AMARILLO"
+};
+const BOMBA_SYMBOLS = [
+  { sym: "★", code: "472" },
+  { sym: "♥", code: "819" },
+  { sym: "◆", code: "305" },
+  { sym: "●", code: "640" }
+];
 
 function createInitialTriki(playerX = "", playerO = "") {
   return {
@@ -77,6 +94,47 @@ function createInitialAhorcado(setterName = "") {
     guessed: [],
     wrong: 0,
     status: "setup" // setup | playing | won | lost
+  };
+}
+
+function createInitialBomba(defuserName = "", expertName = "") {
+  // Módulo 1: Cables (4 cables aleatorios)
+  const wires = [];
+  for (let i = 0; i < 4; i++) {
+    wires.push(BOMBA_COLORS[Math.floor(Math.random() * BOMBA_COLORS.length)]);
+  }
+  const redCount = wires.filter((w) => w === "rojo").length;
+  let correctWireIdx = 0;
+  if (redCount >= 2) {
+    correctWireIdx = wires.lastIndexOf("rojo");
+  } else if (wires[3] === "amarillo") {
+    correctWireIdx = 0;
+  } else if (wires.includes("azul")) {
+    correctWireIdx = wires.indexOf("azul");
+  } else {
+    correctWireIdx = 1;
+  }
+
+  // Módulo 2: Botón (color aleatorio)
+  const btnColor = BOMBA_COLORS[Math.floor(Math.random() * BOMBA_COLORS.length)];
+  const btnNeedsEven = btnColor === "azul" || btnColor === "verde";
+
+  // Módulo 3: Código por símbolo
+  const symObj = BOMBA_SYMBOLS[Math.floor(Math.random() * BOMBA_SYMBOLS.length)];
+
+  return {
+    defuserName,
+    expertName,
+    status: "setup", // setup | playing | won | lost
+    step: 0, // 0 = cables, 1 = botón, 2 = código
+    strikes: 0,
+    endAt: 0,
+    wires,
+    correctWireIdx,
+    btnColor,
+    btnNeedsEven,
+    symbol: symObj.sym,
+    correctCode: symObj.code
   };
 }
 
@@ -118,6 +176,8 @@ let myAnswers = [];
 let playerNames = [];
 let customTriviaList = [];
 let lastCelebratedKey = "";
+let bombaTimerInterval = null;
+let lastBombaState = null;
 let unsubscribe = null;
 
 // Referencias DOM
@@ -167,6 +227,20 @@ const ahorcadoKeyboard = document.getElementById("ahorcado-keyboard");
 const btnAhorcadoReset = document.getElementById("btn-ahorcado-reset");
 const btnAhorcadoLobby = document.getElementById("btn-ahorcado-lobby");
 
+const bombaArea = document.getElementById("bomba-area");
+const bombaStatus = document.getElementById("bomba-status");
+const bombaTimerEl = document.getElementById("bomba-timer");
+const bombaStrikesEl = document.getElementById("bomba-strikes");
+const bombaSetup = document.getElementById("bomba-setup");
+const btnStartBomba = document.getElementById("btn-start-bomba");
+const bombaDefuserView = document.getElementById("bomba-defuser-view");
+const bombaModTitle = document.getElementById("bomba-mod-title");
+const bombaModContent = document.getElementById("bomba-mod-content");
+const bombaExpertView = document.getElementById("bomba-expert-view");
+const bombaManualContent = document.getElementById("bomba-manual-content");
+const btnBombaReset = document.getElementById("btn-bomba-reset");
+const btnBombaLobby = document.getElementById("btn-bomba-lobby");
+
 const triviaAnswerInput = document.getElementById("trivia-answer");
 const questionArea = document.getElementById("question-area");
 const waitingArea = document.getElementById("waiting-area");
@@ -201,6 +275,20 @@ function renderScoreboard(data) {
   }
   scoreboardEl.classList.remove("hidden");
   scoreboardEl.textContent = "🏆 " + players.map((p) => `${p}: ${scores[p] || 0}`).join("  •  ");
+}
+
+function stopBombaTimer() {
+  if (bombaTimerInterval) {
+    clearInterval(bombaTimerInterval);
+    bombaTimerInterval = null;
+  }
+}
+
+function formatSeconds(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
 }
 
 // Prellenar código de sala si viene en la URL (?sala=XXXXXX)
@@ -261,12 +349,16 @@ async function joinRoomByCode(code) {
 
   const data = snap.data();
   const existingTriki = data.triki || createInitialTriki("", "");
+  const existingBomba = data.bomba || createInitialBomba("", "");
   const updatePayload = {
     [`players.${name}`]: { finished: false, answers: [] }
   };
 
   if (!existingTriki.playerO && existingTriki.playerX !== name) {
     updatePayload["triki.playerO"] = name;
+  }
+  if (!existingBomba.expertName && existingBomba.defuserName !== name) {
+    updatePayload["bomba.expertName"] = name;
   }
 
   await updateDoc(roomRef, updatePayload);
@@ -352,7 +444,8 @@ document.getElementById("btn-create").addEventListener("click", async () => {
     scores: {},
     customTrivia: [],
     triki: createInitialTriki(name, ""),
-    ahorcado: createInitialAhorcado(name)
+    ahorcado: createInitialAhorcado(name),
+    bomba: createInitialBomba(name, "")
   });
 
   startSession(code, name, mode, 1);
@@ -396,6 +489,11 @@ function startSession(code, name, mode, round) {
       return;
     }
 
+    if (currentMode === "bomba") {
+      renderBomba(data);
+      return;
+    }
+
     if (currentMode === "quien") {
       renderQuienButtons();
     }
@@ -415,6 +513,7 @@ function resetLocalRound(mode, round) {
   currentRound = round;
   currentIndex = 0;
   myAnswers = [];
+  stopBombaTimer();
 
   displayRoom.textContent = currentRoom;
   displayModeBadge.textContent = MODE_LABELS[mode] || mode;
@@ -422,6 +521,7 @@ function resetLocalRound(mode, round) {
   questionArea.classList.add("hidden");
   trikiArea.classList.add("hidden");
   ahorcadoArea.classList.add("hidden");
+  bombaArea.classList.add("hidden");
 
   if (mode === "triki") {
     trikiArea.classList.remove("hidden");
@@ -437,6 +537,13 @@ function resetLocalRound(mode, round) {
     return;
   }
 
+  if (mode === "bomba") {
+    bombaArea.classList.remove("hidden");
+    displayProgress.textContent = "Asimétrico";
+    showView(viewGame);
+    return;
+  }
+
   questionArea.classList.remove("hidden");
   controlsMatch.classList.toggle("hidden", mode !== "match");
   controlsTrivia.classList.toggle("hidden", mode !== "trivia");
@@ -445,6 +552,218 @@ function resetLocalRound(mode, round) {
   showView(viewGame);
   renderCurrentPrompt();
 }
+
+// =========================
+// HABLAR PARA GANAR (BOMBA)
+// =========================
+function renderBomba(data) {
+  const players = Object.keys(data.players || {});
+  const bomba = data.bomba || createInitialBomba("", "");
+  lastBombaState = bomba;
+
+  const defuserName = bomba.defuserName || "";
+  const expertName = bomba.expertName || "";
+  const isDefuser = currentPlayer === defuserName;
+
+  bombaStrikesEl.textContent = `Errores: ${bomba.strikes || 0} / ${BOMBA_MAX_STRIKES}`;
+  btnBombaReset.classList.toggle("hidden", bomba.status !== "won" && bomba.status !== "lost");
+
+  stopBombaTimer();
+  if (bomba.status === "playing") {
+    const tick = () => {
+      const remaining = Math.ceil((bomba.endAt - Date.now()) / 1000);
+      bombaTimerEl.textContent = formatSeconds(remaining);
+      if (remaining <= 0) {
+        stopBombaTimer();
+        if (isDefuser) {
+          updateDoc(doc(db, "salas", currentRoom), {
+            "bomba.status": "lost"
+          });
+        }
+      }
+    };
+    tick();
+    bombaTimerInterval = setInterval(tick, 250);
+  } else if (bomba.status === "setup") {
+    bombaTimerEl.textContent = formatSeconds(BOMBA_DURATION_SEC);
+  } else {
+    bombaTimerEl.textContent = bomba.status === "won" ? "SAFE!" : "BOOM!";
+  }
+
+  if (!defuserName || !expertName || players.length < 2) {
+    bombaStatus.textContent = "Esperando a que tu pareja se una...";
+    bombaSetup.classList.add("hidden");
+    bombaDefuserView.classList.add("hidden");
+    bombaExpertView.classList.add("hidden");
+    return;
+  }
+
+  if (bomba.status === "setup") {
+    bombaDefuserView.classList.add("hidden");
+    bombaExpertView.classList.add("hidden");
+    if (isDefuser) {
+      bombaStatus.textContent = "Eres el Desactivador (tú tocas la bomba)";
+      bombaSetup.classList.remove("hidden");
+    } else {
+      bombaStatus.textContent = `Eres el Experto. Esperando a que ${defuserName} inicie...`;
+      bombaSetup.classList.add("hidden");
+    }
+    return;
+  }
+
+  bombaSetup.classList.add("hidden");
+
+  if (bomba.status === "won") {
+    bombaStatus.textContent = "¡Bomba desactivada en equipo! 🎉";
+    bombaDefuserView.classList.add("hidden");
+    bombaExpertView.classList.add("hidden");
+    const celKey = `bomba-${currentRound}-won-${bomba.endAt}`;
+    if (lastCelebratedKey !== celKey) {
+      lastCelebratedKey = celKey;
+      celebrate();
+    }
+    return;
+  }
+
+  if (bomba.status === "lost") {
+    bombaStatus.textContent = "¡BOOM! Se acabó el tiempo o fallaron 2 veces.";
+    bombaDefuserView.classList.add("hidden");
+    bombaExpertView.classList.add("hidden");
+    return;
+  }
+
+  // Partida activa
+  if (isDefuser) {
+    bombaStatus.textContent = `Habla con ${expertName} para desactivar la bomba`;
+    bombaExpertView.classList.add("hidden");
+    bombaDefuserView.classList.remove("hidden");
+    renderBombaDefuserModule(bomba);
+  } else {
+    bombaStatus.textContent = `Guía a ${defuserName} usando el manual`;
+    bombaDefuserView.classList.add("hidden");
+    bombaExpertView.classList.remove("hidden");
+    renderBombaManual();
+  }
+}
+
+function renderBombaManual() {
+  bombaManualContent.innerHTML = `
+    <div class="bomba-manual-rule">
+      <strong>1. Cables (4 cables):</strong><br/>
+      • Si hay <strong>2 o más cables ROJOS</strong>: cortar el <strong>último rojo</strong>.<br/>
+      • Si no, si el <strong>último cable (4º) es AMARILLO</strong>: cortar el <strong>1º cable</strong>.<br/>
+      • Si no, si hay algún cable <strong>AZUL</strong>: cortar el <strong>primer azul</strong>.<br/>
+      • En otro caso: cortar el <strong>2º cable</strong>.
+    </div>
+    <div class="bomba-manual-rule">
+      <strong>2. Botón grande:</strong><br/>
+      • Si es <strong>AZUL o VERDE</strong>: presionarlo cuando el último dígito del reloj sea <strong>PAR</strong> (0, 2, 4, 6, 8).<br/>
+      • Si es <strong>ROJO o AMARILLO</strong>: presionarlo cuando el último dígito sea <strong>IMPAR</strong> (1, 3, 5, 7, 9).
+    </div>
+    <div class="bomba-manual-rule">
+      <strong>3. Símbolo y clave:</strong><br/>
+      ★ = <strong>472</strong> &nbsp;|&nbsp; ♥ = <strong>819</strong> &nbsp;|&nbsp; ◆ = <strong>305</strong> &nbsp;|&nbsp; ● = <strong>640</strong>
+    </div>
+  `;
+}
+
+function renderBombaDefuserModule(bomba) {
+  bombaModContent.innerHTML = "";
+  const step = bomba.step || 0;
+  bombaModTitle.textContent = `Módulo ${step + 1} / 3`;
+
+  if (step === 0) {
+    const wrap = document.createElement("div");
+    wrap.className = "bomba-wires";
+    bomba.wires.forEach((color, idx) => {
+      const btn = document.createElement("button");
+      btn.className = `wire-btn wire-${color}`;
+      btn.textContent = `Cortar cable ${idx + 1} (${BOMBA_COLOR_LABELS[color]})`;
+      btn.addEventListener("click", () => handleBombaAttempt(idx === bomba.correctWireIdx, bomba));
+      wrap.appendChild(btn);
+    });
+    bombaModContent.appendChild(wrap);
+  } else if (step === 1) {
+    const btn = document.createElement("button");
+    btn.className = `bomba-big-btn wire-${bomba.btnColor}`;
+    btn.textContent = `PULSAR (${BOMBA_COLOR_LABELS[bomba.btnColor]})`;
+    btn.addEventListener("click", () => {
+      const remaining = Math.max(0, Math.ceil((bomba.endAt - Date.now()) / 1000));
+      const isEven = (remaining % 10) % 2 === 0;
+      const ok = bomba.btnNeedsEven ? isEven : !isEven;
+      handleBombaAttempt(ok, bomba);
+    });
+    bombaModContent.appendChild(btn);
+  } else {
+    const sym = document.createElement("div");
+    sym.className = "bomba-symbol";
+    sym.textContent = bomba.symbol;
+    bombaModContent.appendChild(sym);
+
+    const grid = document.createElement("div");
+    grid.className = "bomba-code-grid";
+    BOMBA_SYMBOLS.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.className = "btn secondary";
+      btn.textContent = item.code;
+      btn.addEventListener("click", () => handleBombaAttempt(item.code === bomba.correctCode, bomba));
+      grid.appendChild(btn);
+    });
+    bombaModContent.appendChild(grid);
+  }
+}
+
+async function handleBombaAttempt(isCorrect, bomba) {
+  const roomRef = doc(db, "salas", currentRoom);
+  if (isCorrect) {
+    const nextStep = (bomba.step || 0) + 1;
+    if (nextStep >= 3) {
+      const payload = {
+        "bomba.step": 3,
+        "bomba.status": "won"
+      };
+      if (bomba.defuserName) payload[`scores.${bomba.defuserName}`] = increment(1);
+      if (bomba.expertName) payload[`scores.${bomba.expertName}`] = increment(1);
+      await updateDoc(roomRef, payload);
+    } else {
+      await updateDoc(roomRef, { "bomba.step": nextStep });
+    }
+  } else {
+    const newStrikes = (bomba.strikes || 0) + 1;
+    if (navigator.vibrate) navigator.vibrate(250);
+    await updateDoc(roomRef, {
+      "bomba.strikes": newStrikes,
+      "bomba.status": newStrikes >= BOMBA_MAX_STRIKES ? "lost" : "playing"
+    });
+  }
+}
+
+btnStartBomba.addEventListener("click", async () => {
+  const roomRef = doc(db, "salas", currentRoom);
+  await updateDoc(roomRef, {
+    "bomba.status": "playing",
+    "bomba.step": 0,
+    "bomba.strikes": 0,
+    "bomba.endAt": Date.now() + BOMBA_DURATION_SEC * 1000
+  });
+});
+
+btnBombaReset.addEventListener("click", async () => {
+  const roomRef = doc(db, "salas", currentRoom);
+  const old = lastBombaState || {};
+  const nextDefuser = old.expertName || currentPlayer;
+  const nextExpert = old.defuserName || playerNames.find((p) => p !== nextDefuser) || "";
+
+  await updateDoc(roomRef, {
+    bomba: createInitialBomba(nextDefuser, nextExpert)
+  });
+});
+
+btnBombaLobby.addEventListener("click", () => {
+  stopBombaTimer();
+  if (unsubscribe) unsubscribe();
+  showView(viewLobby);
+});
 
 // RENDER DE EL MUÑECO QUEMADO (AHORCADO) — Sin revelar la palabra nunca
 function renderAhorcado(data) {
@@ -850,11 +1169,16 @@ document.getElementById("btn-next-round").addEventListener("click", async () => 
   if (newMode === "ahorcado") {
     payload.ahorcado = createInitialAhorcado(currentPlayer);
   }
+  if (newMode === "bomba") {
+    const otherPlayer = playerNames.find((p) => p !== currentPlayer) || "";
+    payload.bomba = createInitialBomba(currentPlayer, otherPlayer);
+  }
 
   await updateDoc(roomRef, payload);
 });
 
 document.getElementById("btn-restart").addEventListener("click", () => {
+  stopBombaTimer();
   if (unsubscribe) unsubscribe();
   showView(viewLobby);
 });

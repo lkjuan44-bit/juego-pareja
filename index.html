@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nuestro Juego 💕</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ff5c8a" />
   <link rel="apple-touch-icon" href="icon.png" />
@@ -29,6 +29,7 @@
         <option value="quien">¿Quién es más probable que...? (12 preguntas)</option>
         <option value="triki">Triki (Tres en raya)</option>
         <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
+        <option value="bomba">Hablar para ganar (Bomba)</option>
       </select>
 
       <div class="btn-group">
@@ -128,7 +129,7 @@
               <line x1="95" y1="15" x2="95" y2="32" stroke="#c9b6e4" stroke-width="3" />
               <!-- Partes del muñeco -->
               <circle id="hm-part-1" cx="95" cy="44" r="12" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
-              <line id="hm-part-2" x1="95" y1="56" x2="95" y2="96" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+              <line id="hm-part-2" x1="95" y1="56" x2="95" y2="96" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
               <line id="hm-part-3" x1="95" y1="68" x2="75" y2="84" stroke="#ff6b9d" stroke-width="3" class="hidden" />
               <line id="hm-part-4" x1="95" y1="68" x2="115" y2="84" stroke="#ff6b9d" stroke-width="3" class="hidden" />
               <line id="hm-part-5" x1="95" y1="96" x2="78" y2="122" stroke="#ff6b9d" stroke-width="3" class="hidden" />
@@ -143,6 +144,42 @@
         <div class="btn-group">
           <button id="btn-ahorcado-reset" class="btn primary hidden">Cambiar turno</button>
           <button id="btn-ahorcado-lobby" class="btn secondary">Cambiar juego</button>
+        </div>
+      </div>
+
+      <!-- HABLAR PARA GANAR (BOMBA ASIMÉTRICA) -->
+      <div id="bomba-area" class="hidden">
+        <p id="bomba-status" class="triki-status">Esperando al otro jugador...</p>
+        <div class="bomba-hud">
+          <div id="bomba-timer" class="bomba-timer">01:00</div>
+          <div id="bomba-strikes" class="bomba-strikes">Errores: 0 / 2</div>
+        </div>
+
+        <!-- Botón de inicio para el desactivador -->
+        <div id="bomba-setup" class="hidden">
+          <p class="helper-text">¡Llámanse o no miren la pantalla del otro! Uno verá la bomba y el otro el manual.</p>
+          <button id="btn-start-bomba" class="btn primary" style="width:100%; margin-top:12px;">💣 Iniciar bomba (60s)</button>
+        </div>
+
+        <!-- Vista del DESACTIVADOR (ve los controles) -->
+        <div id="bomba-defuser-view" class="hidden">
+          <div class="bomba-module" id="bomba-mod-box">
+            <h3 id="bomba-mod-title">Módulo 1 / 3</h3>
+            <div id="bomba-mod-content"></div>
+          </div>
+        </div>
+
+        <!-- Vista del EXPERTO (ve el manual) -->
+        <div id="bomba-expert-view" class="hidden">
+          <div class="bomba-manual">
+            <h3>📖 MANUAL SECRETO</h3>
+            <div id="bomba-manual-content"></div>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button id="btn-bomba-reset" class="btn primary hidden">Nueva bomba (invertir roles)</button>
+          <button id="btn-bomba-lobby" class="btn secondary">Cambiar juego</button>
         </div>
       </div>
 
@@ -165,6 +202,7 @@
           <option value="quien">¿Quién es más probable que...?</option>
           <option value="triki">Triki (Tres en raya)</option>
           <option value="ahorcado">El muñeco quemado (Ahorcado)</option>
+          <option value="bomba">Hablar para ganar (Bomba)</option>
         </select>
         <div class="btn-group">
           <button id="btn-next-round" class="btn primary">Nueva ronda aquí</button>
@@ -175,6 +213,6 @@
   </div>
 
   <!-- Firebase SDK (modular vía CDN) -->
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>
