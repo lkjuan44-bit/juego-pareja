@@ -438,7 +438,7 @@ input:focus, select:focus {
   opacity: 0.85;
 }
 
-/* Estilos para Hablar para ganar (Bomba asimétrica v8) */
+/* Estilos para Hablar para ganar (Bomba asimétrica v9) */
 .bomba-hud {
   display: flex;
   justify-content: space-between;
@@ -545,6 +545,44 @@ input:focus, select:focus {
   margin-bottom: 8px;
   font-size: 0.88rem;
   line-height: 1.4;
+}
+
+/* Módulo 4 de la Bomba: Secuencia de colores (Simón dice) */
+.bomba-seq-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+  flex-wrap: wrap;
+}
+
+.seq-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.seq-arrow {
+  color: #c9b6e4;
+  font-weight: 700;
+}
+
+.bomba-seq-progress {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #ffd166;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.bomba-seq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 
 .hidden {

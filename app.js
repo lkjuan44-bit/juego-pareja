@@ -158,6 +158,18 @@ function createInitialBomba(defuserName = "", expertName = "", difficulty = "nor
   const symbolMap = generateRandomCodeMap();
   const targetObj = symbolMap[Math.floor(Math.random() * symbolMap.length)];
 
+  // Módulo 4: Secuencia de colores (Simón dice) con mapa aleatorio único por ronda
+  const shuffledTargets = [...BOMBA_COLORS].sort(() => Math.random() - 0.5);
+  const seqMap = {};
+  BOMBA_COLORS.forEach((col, i) => {
+    seqMap[col] = shuffledTargets[i];
+  });
+  const seqShow = [];
+  for (let i = 0; i < 3; i++) {
+    seqShow.push(BOMBA_COLORS[Math.floor(Math.random() * BOMBA_COLORS.length)]);
+  }
+  const seqAnswer = seqShow.map((col) => seqMap[col]);
+
   return {
     defuserName,
     expertName,
@@ -165,7 +177,7 @@ function createInitialBomba(defuserName = "", expertName = "", difficulty = "nor
     maxStrikes: diff.maxStrikes,
     durationSec: diff.duration,
     status: "setup", // setup | playing | won | lost
-    step: 0, // 0 = cables, 1 = botón, 2 = código
+    step: 0, // 0 = cables, 1 = botón, 2 = código, 3 = secuencia
     strikes: 0,
     endAt: 0,
     wires,
@@ -174,7 +186,11 @@ function createInitialBomba(defuserName = "", expertName = "", difficulty = "nor
     btnNeedsEven,
     symbolMap,
     symbol: targetObj.sym,
-    correctCode: targetObj.code
+    correctCode: targetObj.code,
+    seqMap,
+    seqShow,
+    seqAnswer,
+    seqProgress: 0
   };
 }
 
@@ -598,7 +614,7 @@ function resetLocalRound(mode, round) {
 }
 
 // =========================
-// HABLAR PARA GANAR (BOMBA v8)
+// HABLAR PARA GANAR (BOMBA v9)
 // =========================
 function renderBomba(data) {
   const players = Object.keys(data.players || {});
@@ -706,6 +722,10 @@ function renderBomba(data) {
 function renderBombaManual(bomba) {
   const symMap = bomba.symbolMap || [];
   const symText = symMap.map((item) => `${item.sym} = <strong>${item.code}</strong>`).join(" &nbsp;|&nbsp; ");
+  const seqMap = bomba.seqMap || {};
+  const seqRules = BOMBA_COLORS.map(
+    (col) => `• Si ves <strong>${BOMBA_COLOR_LABELS[col]}</strong> → presiona <strong>${BOMBA_COLOR_LABELS[seqMap[col] || col]}</strong>`
+  ).join("<br/>");
 
   bombaManualContent.innerHTML = `
     <div class="bomba-manual-rule">
@@ -724,13 +744,17 @@ function renderBombaManual(bomba) {
       <strong>3. Símbolo y clave (única de esta ronda):</strong><br/>
       ${symText}
     </div>
+    <div class="bomba-manual-rule">
+      <strong>4. Secuencia de colores (en orden):</strong><br/>
+      ${seqRules}
+    </div>
   `;
 }
 
 function renderBombaDefuserModule(bomba) {
   bombaModContent.innerHTML = "";
   const step = bomba.step || 0;
-  bombaModTitle.textContent = `Módulo ${step + 1} / 3`;
+  bombaModTitle.textContent = `Módulo ${step + 1} / 4`;
 
   if (step === 0) {
     const wrap = document.createElement("div");
@@ -754,7 +778,7 @@ function renderBombaDefuserModule(bomba) {
       handleBombaAttempt(ok, bomba);
     });
     bombaModContent.appendChild(btn);
-  } else {
+  } else if (step === 2) {
     const sym = document.createElement("div");
     sym.className = "bomba-symbol";
     sym.textContent = bomba.symbol;
@@ -770,6 +794,72 @@ function renderBombaDefuserModule(bomba) {
       grid.appendChild(btn);
     });
     bombaModContent.appendChild(grid);
+  } else {
+    const display = document.createElement("div");
+    display.className = "bomba-seq-display";
+    (bomba.seqShow || []).forEach((col, i) => {
+      const badge = document.createElement("span");
+      badge.className = `seq-badge wire-${col}`;
+      badge.textContent = BOMBA_COLOR_LABELS[col];
+      display.appendChild(badge);
+      if (i < (bomba.seqShow || []).length - 1) {
+        const arrow = document.createElement("span");
+        arrow.className = "seq-arrow";
+        arrow.textContent = "→";
+        display.appendChild(arrow);
+      }
+    });
+    bombaModContent.appendChild(display);
+
+    const prog = document.createElement("div");
+    prog.className = "bomba-seq-progress";
+    const curProg = bomba.seqProgress || 0;
+    prog.textContent = `Progreso: ${curProg} / ${(bomba.seqAnswer || []).length}`;
+    bombaModContent.appendChild(prog);
+
+    const grid = document.createElement("div");
+    grid.className = "bomba-seq-grid";
+    BOMBA_COLORS.forEach((col) => {
+      const btn = document.createElement("button");
+      btn.className = `wire-btn wire-${col}`;
+      btn.textContent = BOMBA_COLOR_LABELS[col];
+      btn.addEventListener("click", () => handleBombaSeqClick(col, bomba));
+      grid.appendChild(btn);
+    });
+    bombaModContent.appendChild(grid);
+  }
+}
+
+async function handleBombaSeqClick(color, bomba) {
+  const roomRef = doc(db, "salas", currentRoom);
+  const answer = bomba.seqAnswer || [];
+  const curProg = bomba.seqProgress || 0;
+  const maxStrikes = bomba.maxStrikes || 2;
+
+  if (color === answer[curProg]) {
+    playBeep(1100 + curProg * 140, 80);
+    const nextProg = curProg + 1;
+    if (nextProg >= answer.length) {
+      const payload = {
+        "bomba.seqProgress": nextProg,
+        "bomba.step": 4,
+        "bomba.status": "won"
+      };
+      if (bomba.defuserName) payload[`scores.${bomba.defuserName}`] = increment(1);
+      if (bomba.expertName) payload[`scores.${bomba.expertName}`] = increment(1);
+      await updateDoc(roomRef, payload);
+    } else {
+      await updateDoc(roomRef, { "bomba.seqProgress": nextProg });
+    }
+  } else {
+    playBeep(220, 220);
+    const newStrikes = (bomba.strikes || 0) + 1;
+    if (navigator.vibrate) navigator.vibrate(250);
+    await updateDoc(roomRef, {
+      "bomba.seqProgress": 0,
+      "bomba.strikes": newStrikes,
+      "bomba.status": newStrikes >= maxStrikes ? "lost" : "playing"
+    });
   }
 }
 
@@ -780,9 +870,9 @@ async function handleBombaAttempt(isCorrect, bomba) {
   if (isCorrect) {
     playBeep(1200, 90);
     const nextStep = (bomba.step || 0) + 1;
-    if (nextStep >= 3) {
+    if (nextStep >= 4) {
       const payload = {
-        "bomba.step": 3,
+        "bomba.step": 4,
         "bomba.status": "won"
       };
       if (bomba.defuserName) payload[`scores.${bomba.defuserName}`] = increment(1);
