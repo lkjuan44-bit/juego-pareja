@@ -247,6 +247,12 @@ input:focus, select:focus {
   font-size: 0.78rem;
 }
 
+.room-card-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .btn-join-card {
   background: #2ecc71;
   color: #0b2415;
@@ -259,6 +265,20 @@ input:focus, select:focus {
 }
 
 .btn-join-card:active {
+  transform: scale(0.95);
+}
+
+.btn-delete-card {
+  background: rgba(231, 76, 60, 0.25);
+  color: #ffb3b3;
+  border: 1px solid rgba(231, 76, 60, 0.45);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.btn-delete-card:active {
   transform: scale(0.95);
 }
 

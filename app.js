@@ -6,6 +6,7 @@ import {
   setDoc,
   getDoc,
   updateDoc,
+  deleteDoc,
   onSnapshot,
   increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -272,20 +273,27 @@ async function joinRoomByCode(code) {
   startSession(cleanCode, name, data.mode, data.round || 1);
 }
 
-// Escuchar salas disponibles en tiempo real
+// Escuchar salas disponibles en tiempo real (ignora las de más de 2 horas)
 function listenAvailableRooms() {
   const salasRef = collection(db, "salas");
+  const MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 horas
+
   onSnapshot(salasRef, (snapshot) => {
     const rooms = [];
+    const now = Date.now();
+
     snapshot.forEach((docSnap) => {
       const data = docSnap.data();
       const players = Object.keys(data.players || {});
-      if (players.length === 1) {
+      const createdAt = data.createdAt || 0;
+      const isFresh = createdAt > 0 && (now - createdAt) < MAX_AGE_MS;
+
+      if (players.length === 1 && isFresh) {
         rooms.push({
           id: docSnap.id,
           host: players[0],
           mode: data.mode,
-          createdAt: data.createdAt || 0
+          createdAt
         });
       }
     });
@@ -306,10 +314,16 @@ function listenAvailableRooms() {
           <strong>${room.id}</strong>
           <span>${room.host} • ${MODE_LABELS[room.mode] || room.mode}</span>
         </div>
-        <button class="btn-join-card">Unirme</button>
+        <div class="room-card-actions">
+          <button class="btn-join-card">Unirme</button>
+          <button class="btn-delete-card" title="Eliminar sala">🗑️</button>
+        </div>
       `;
       card.querySelector(".btn-join-card").addEventListener("click", () => {
         joinRoomByCode(room.id);
+      });
+      card.querySelector(".btn-delete-card").addEventListener("click", async () => {
+        await deleteDoc(doc(db, "salas", room.id));
       });
       availableRoomsList.appendChild(card);
     });
