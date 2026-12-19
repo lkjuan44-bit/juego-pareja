@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nuestro Juego 💕</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ff5c8a" />
   <link rel="apple-touch-icon" href="icon.png" />
@@ -130,10 +130,10 @@
               <!-- Partes del muñeco -->
               <circle id="hm-part-1" cx="95" cy="44" r="12" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
               <line id="hm-part-2" x1="95" y1="56" x2="95" y2="96" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
-              <line id="hm-part-3" x1="95" y1="68" x2="75" y2="84" stroke="#ff6b9d" stroke-width="3" class="hidden" />
-              <line id="hm-part-4" x1="95" y1="68" x2="115" y2="84" stroke="#ff6b9d" stroke-width="3" class="hidden" />
-              <line id="hm-part-5" x1="95" y1="96" x2="78" y2="122" stroke="#ff6b9d" stroke-width="3" class="hidden" />
-              <line id="hm-part-6" x1="95" y1="96" x2="112" y2="122" stroke="#ff6b9d" stroke-width="3" class="hidden" />
+              <line id="hm-part-3" x1="95" y1="68" x2="75" y2="84" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
+              <line id="hm-part-4" x1="95" y1="68" x2="115" y2="84" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
+              <line id="hm-part-5" x1="95" y1="96" x2="78" y2="122" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
+              <line id="hm-part-6" x1="95" y1="96" x2="112" y2="122" stroke="#ff6b9d" stroke-width="3" fill="none" class="hidden" />
             </svg>
           </div>
           <p id="ahorcado-hint" class="helper-text"></p>
@@ -147,7 +147,7 @@
         </div>
       </div>
 
-      <!-- HABLAR PARA GANAR (BOMBA ASIMÉTRICA) -->
+      <!-- HABLAR PARA GANAR (BOMBA ASIMÉTRICA v8) -->
       <div id="bomba-area" class="hidden">
         <p id="bomba-status" class="triki-status">Esperando al otro jugador...</p>
         <div class="bomba-hud">
@@ -155,10 +155,16 @@
           <div id="bomba-strikes" class="bomba-strikes">Errores: 0 / 2</div>
         </div>
 
-        <!-- Botón de inicio para el desactivador -->
+        <!-- Selector de dificultad y botón de inicio para el desactivador -->
         <div id="bomba-setup" class="hidden">
           <p class="helper-text">¡Llámanse o no miren la pantalla del otro! Uno verá la bomba y el otro el manual.</p>
-          <button id="btn-start-bomba" class="btn primary" style="width:100%; margin-top:12px;">💣 Iniciar bomba (60s)</button>
+          <label for="bomba-difficulty">Dificultad de la bomba:</label>
+          <select id="bomba-difficulty">
+            <option value="easy">Fácil (90s • 3 errores)</option>
+            <option value="normal" selected>Normal (60s • 2 errores)</option>
+            <option value="hard">Difícil (45s • 1 error)</option>
+          </select>
+          <button id="btn-start-bomba" class="btn primary" style="width:100%; margin-top:12px;">💣 Iniciar bomba</button>
         </div>
 
         <!-- Vista del DESACTIVADOR (ve los controles) -->
@@ -213,6 +219,6 @@
   </div>
 
   <!-- Firebase SDK (modular vía CDN) -->
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>
